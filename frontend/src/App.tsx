@@ -41,6 +41,7 @@ import type {
   SearchResponse,
   Stats,
 } from "./types";
+import { SelectMenu } from "./SelectMenu";
 import "./styles.css";
 
 type Tab = "ask" | "corpus" | "evaluation" | "architecture";
@@ -59,6 +60,11 @@ const MODES: Array<{ id: SearchMode; label: string; short: string }> = [
   { id: "hybrid", label: "Hybrid", short: "RRF fusion" },
   { id: "hybrid_rerank", label: "Hybrid + rerank", short: "Cross-encoder" },
 ];
+
+const TOP_K_OPTIONS = [3, 5, 8, 10, 15].map((value) => ({
+  value,
+  label: String(value),
+}));
 
 function initialTab(): Tab {
   const hash = window.location.hash.replace("#", "") as Tab;
@@ -327,14 +333,13 @@ function AskPage({
                 ))}
               </div>
               <div className="ask-submit">
-                <label className="topk-control">
-                  top-k
-                  <select value={topK} onChange={(event) => setTopK(Number(event.target.value))}>
-                    {[3, 5, 8, 10, 15].map((value) => (
-                      <option key={value} value={value}>{value}</option>
-                    ))}
-                  </select>
-                </label>
+                <SelectMenu
+                  label="top-k"
+                  ariaLabel="Number of passages to retrieve"
+                  value={topK}
+                  options={TOP_K_OPTIONS}
+                  onChange={setTopK}
+                />
                 <button className="secondary-button" disabled={loading !== null || !query.trim()} onClick={() => run("search")}>
                   <SearchIcon width={16} height={16} />
                   {loading === "search" ? "Retrieving…" : "Passages"}
