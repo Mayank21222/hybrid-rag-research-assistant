@@ -33,6 +33,26 @@ async function captureDesktop(browser) {
   await page.waitForTimeout(1200);
   await shot(page, "01-ask-empty.png");
 
+  // The retrieval controls: mode pill and the open top-k menu.
+  const topK = page.locator(".select-trigger");
+  await topK.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await topK.click();
+  await page.waitForSelector(".select-list");
+  await page.waitForTimeout(350);
+  const controls = await page.locator(".ask-controls").boundingBox();
+  const menu = await page.locator(".select-list").boundingBox();
+  const left = Math.min(controls.x, menu.x);
+  const top = Math.min(controls.y, menu.y);
+  const right = Math.max(controls.x + controls.width, menu.x + menu.width);
+  const bottom = Math.max(controls.y + controls.height, menu.y + menu.height);
+  await page.screenshot({
+    path: path.join(OUT, "09-topk-menu.png"),
+    clip: { x: left - 24, y: top - 20, width: right - left + 88, height: bottom - top + 40 },
+  });
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".select-list", { state: "detached" });
+
   // Ask a real question through the example chip.
   await page.getByRole("button", { name: /What is the detection range/i }).click();
   await page.waitForSelector(".answer-card", { timeout: 60000 });

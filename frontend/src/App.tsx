@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
   AlertIcon,
@@ -223,7 +223,50 @@ function AskPage({
   const [loading, setLoading] = useState<"ask" | "search" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeCitation, setActiveCitation] = useState<string | null>(null);
+  const [indicator, setIndicator] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [slideReady, setSlideReady] = useState(false);
   const resultRef = useRef<HTMLDivElement | null>(null);
+  const pickerRef = useRef<HTMLDivElement | null>(null);
+
+  // Keep the selected-strategy pill aligned with whichever button is active,
+  // including when the picker wraps to two columns on narrow screens.
+  useLayoutEffect(() => {
+    const picker = pickerRef.current;
+    if (!picker) return;
+    const measure = () => {
+      const active = picker.querySelector<HTMLButtonElement>(".mode-button.active");
+      if (!active) return;
+      setIndicator({
+        x: active.offsetLeft,
+        y: active.offsetTop,
+        w: active.offsetWidth,
+        h: active.offsetHeight,
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(picker);
+    window.addEventListener("resize", measure);
+    document.fonts?.ready.then(measure).catch(() => undefined);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [mode]);
+
+  useEffect(() => {
+    if (!indicator || slideReady) return;
+    const frame = requestAnimationFrame(() => setSlideReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, [indicator, slideReady]);
+
+  const stepMode = (index: number, delta: number) => {
+    const nextIndex = (index + delta + MODES.length) % MODES.length;
+    setMode(MODES[nextIndex].id);
+    requestAnimationFrame(() => {
+      pickerRef.current?.querySelectorAll<HTMLButtonElement>(".mode-button")[nextIndex]?.focus();
+    });
+  };
   const examples = demo?.example_questions ?? [
     "What is the detection range of the TS-999?",
     "How quickly must a P1 incident be escalated?",
@@ -319,12 +362,38 @@ function AskPage({
               }}
             />
             <div className="ask-controls">
-              <div className="mode-picker" role="group" aria-label="Retrieval strategy">
-                {MODES.map((item) => (
+              <div
+                className="mode-picker"
+                role="group"
+                aria-label="Retrieval strategy"
+                ref={pickerRef}
+              >
+                {indicator && (
+                  <span
+                    className={`mode-indicator ${slideReady ? "" : "settled"}`}
+                    aria-hidden="true"
+                    style={{
+                      width: indicator.w,
+                      height: indicator.h,
+                      transform: `translate(${indicator.x}px, ${indicator.y}px)`,
+                    }}
+                  />
+                )}
+                {MODES.map((item, index) => (
                   <button
                     key={item.id}
                     className={`mode-button ${mode === item.id ? "active" : ""}`}
+                    aria-pressed={mode === item.id}
                     onClick={() => setMode(item.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+                        event.preventDefault();
+                        stepMode(index, 1);
+                      } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+                        event.preventDefault();
+                        stepMode(index, -1);
+                      }
+                    }}
                     title={demo?.mode_descriptions?.[item.id]}
                   >
                     <span>{item.label}</span>

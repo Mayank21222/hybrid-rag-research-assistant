@@ -32,6 +32,12 @@ bash scripts/refresh_screenshots.sh                                   # public d
 BASE_URL=http://127.0.0.1:8000 bash scripts/refresh_screenshots.sh    # local server
 ```
 
+### Retrieval controls
+
+![Retrieval controls with the top-k menu open](screenshots/09-topk-menu.png)
+
+The strategy picker slides one pill between the four options instead of swapping backgrounds, and stays arrow-key navigable. Top-k is a styled listbox rather than a native select, because a native popup cannot be animated or themed; it opens upward when the viewport leaves no room below and closes on Escape, outside click or scroll.
+
 ### Live API panel
 
 ![Live API panel](screenshots/08-api-panel.png)
