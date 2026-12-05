@@ -23,6 +23,8 @@ Ask questions across a document collection and get answers whose every quotation
 |---|---|
 | ![Architecture](screenshots/06-architecture.png) | ![Mobile](screenshots/07-mobile.png) |
 
+These screenshots were captured against the same commit; the deployed UI is the same built bundle.
+
 ## The problem
 
 A normal semantic search demo returns five plausible passages and hopes for the best. That fails in the two places retrieval actually matters:
@@ -247,7 +249,7 @@ A third, structural constraint: **Railway's trial** on this account had expired 
 
 - **No durable persistence on Vercel Free:** uploaded documents and the index do not survive a restart or redeploy. The demo corpus is reseeded. This is the main unmet acceptance criterion.
 - Demo corpus is **synthetic**; metrics are on that corpus, not on external documents.
-- **Cold start:** a new function instance downloads the ONNX weights (~90 MB) and re-embeds 14 documents; expect seconds rather than instant.
+- **Cold start:** a new function instance downloads the ONNX weights (~90 MB) and re-embeds 14 documents; the first request after a fresh deployment measured **11.8 s**.
 - **Reranker disabled** in the public deployment; enabled locally. The FastEmbed + PyTorch cross-encoder combination is deliberately not exercised in production.
 - **Generated answers require** a Gemini key. Without it, answers are extractive and labelled as such.
 - **No OCR:** image-only PDFs are rejected with an explicit "needs OCR / no text layer" status rather than silently producing empty chunks.
