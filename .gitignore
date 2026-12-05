@@ -9,7 +9,7 @@ __pycache__/
 htmlcov/
 
 # Node / frontend build
-frontend/node_modules/
+node_modules/
 frontend/dist/
 
 # The built SPA is committed so Vercel can serve it CDN-first without a Node

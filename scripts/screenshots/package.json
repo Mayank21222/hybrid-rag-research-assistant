@@ -1,0 +1,13 @@
+{
+  "name": "hybrid-rag-screenshots",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Playwright capture of the README screenshots against a running deployment",
+  "type": "module",
+  "scripts": {
+    "capture": "node capture.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}

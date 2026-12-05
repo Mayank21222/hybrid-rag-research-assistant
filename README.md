@@ -1,5 +1,7 @@
 # Hybrid RAG Research Assistant
 
+[![CI](https://github.com/Mayank21222/hybrid-rag-research-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Mayank21222/hybrid-rag-research-assistant/actions/workflows/ci.yml)
+
 Ask questions across a document collection and get answers whose every quotation is checked against the actual retrieved text. The application runs four retrieval strategies side by side — BM25, dense vectors, hybrid fusion with Reciprocal Rank Fusion, and hybrid plus reranking — so you can see, per query, exactly which strategy found which passage and why.
 
 **Live application:** https://hybrid-rag-research-assistant.vercel.app
@@ -23,7 +25,18 @@ Ask questions across a document collection and get answers whose every quotation
 |---|---|
 | ![Architecture](screenshots/06-architecture.png) | ![Mobile](screenshots/07-mobile.png) |
 
-These screenshots were captured from the deployed build with Gemini enabled, so the answer panels show live LLM-generated answers with verified citations.
+These screenshots were captured from the deployed build with Gemini enabled, so the answer panels show live LLM-generated answers with verified citations. Regenerate them at any time against any running instance:
+
+```bash
+bash scripts/refresh_screenshots.sh                                   # public demo
+BASE_URL=http://127.0.0.1:8000 bash scripts/refresh_screenshots.sh    # local server
+```
+
+### Live API panel
+
+![Live API panel](screenshots/08-api-panel.png)
+
+The header's **Live API** pill and docs icon open this drawer instead of leaving the app for raw JSON or Swagger: status and uptime, corpus counts, the embedding and answer providers, every health check, startup notes, a refresh action, a one-click JSON copy and an optional raw view. The **Endpoints** tab lists every route with links to Swagger UI and the OpenAPI schema.
 
 ## The problem
 
@@ -103,6 +116,7 @@ backend/
   evaluation/        golden set (48 questions), runner, results
   data/demo_docs/    14 synthetic public documents
 frontend/            React + Vite SPA (Ask, Corpus, Evaluation, Architecture)
+scripts/             frontend build helper, screenshot capture (Playwright), demo PDF
 Dockerfile           multi-stage build: React -> FastAPI -> one image
 docker-compose.yml   local production-equivalent stack
 vercel.json          Vercel service and routing configuration
@@ -258,7 +272,7 @@ A fourth, structural constraint: **Railway's trial** on this account had expired
 - **No OCR:** image-only PDFs are rejected with an explicit "needs OCR / no text layer" status rather than silently producing empty chunks.
 - **Upload endpoint:** indexing runs synchronously because Vercel does not guarantee background tasks after the response.
 - **Rate limits** are per-instance, so they reset when the function is recycled.
-- **Screenshots** were captured locally before the Gemini key was enabled; the deployed UI is the same build, with the answer mode label updated.
+- **Screenshots** are captured from the live deployment, so they reflect real latency, providers and answer labels rather than a local fixture. Re-run `scripts/refresh_screenshots.sh` after a redeploy.
 
 ## Demo script for reviewers
 
