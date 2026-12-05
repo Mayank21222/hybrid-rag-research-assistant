@@ -2,9 +2,9 @@
 
 Ask questions across a document collection and get answers whose every quotation is checked against the actual retrieved text. The application runs four retrieval strategies side by side — BM25, dense vectors, hybrid fusion with Reciprocal Rank Fusion, and hybrid plus reranking — so you can see, per query, exactly which strategy found which passage and why.
 
-**Live application:** https://LIVE_URL_PENDING
-**API base:** https://LIVE_URL_PENDING/api
-**API documentation (Swagger):** https://LIVE_URL_PENDING/docs
+**Live application:** https://hybrid-rag-research-assistant.vercel.app
+**API base:** https://hybrid-rag-research-assistant.vercel.app/api
+**API documentation (Swagger):** https://hybrid-rag-research-assistant.vercel.app/docs
 **Source:** https://github.com/Mayank21222/hybrid-rag-research-assistant
 
 > No account, no API key and no upload are needed to try it. The demo starts with a synthetic public corpus of 14 documents (fictional "Northwind Robotics") and 14 example questions.
@@ -103,7 +103,8 @@ backend/
 frontend/            React + Vite SPA (Ask, Corpus, Evaluation, Architecture)
 Dockerfile           multi-stage build: React -> FastAPI -> one image
 docker-compose.yml   local production-equivalent stack
-railway.json         health check and restart policy
+vercel.json          Vercel service and routing configuration
+requirements.txt     slim serverless dependency set (no PyTorch)
 .github/workflows/   lint, tests, frontend build, live smoke test
 ```
 
@@ -126,7 +127,7 @@ railway.json         health check and restart policy
 | GET | `/api/evaluation/dataset` | the 48-question golden set |
 | POST | `/api/admin/rebuild` | rebuild all indexes (requires `X-Admin-Token`) |
 
-Interactive docs: `https://LIVE_URL_PENDING/docs`, OpenAPI JSON: `https://LIVE_URL_PENDING/openapi.json`.
+Interactive docs: https://hybrid-rag-research-assistant.vercel.app/docs, OpenAPI JSON: https://hybrid-rag-research-assistant.vercel.app/openapi.json.
 
 ## Evaluation: actual results
 
@@ -182,71 +183,77 @@ cd frontend && npm run typecheck && npm run build
 
 ## Deployment
 
-The public instance runs on **Railway's Free plan** as one service built from the root `Dockerfile`.
+The public instance runs on **Vercel** as one Python Function (FastAPI), with the built React SPA served from the same project.
 
-- **Frontend:** the React SPA is built in the Docker builder stage and served by FastAPI from `/`. Same origin as the API, so CORS is closed by default (`ALLOWED_ORIGINS=*` only because the demo needs no login).
-- **Persistence:** a Railway volume mounted at `/data` holds SQLite, ChromaDB and the FastEmbed model cache, so documents and the index survive restarts. The Free plan gives 0.5 GB of volume, which is ample for the demo corpus and a handful of uploads.
-- **Inference:** answer generation is a **configurable cloud provider** (Gemini) and retrieval embeddings run locally. Nothing depends on a laptop or a local Ollama instance.
-- **Embeddings:** the Free instance has 0.5 GB RAM, so the deployment uses **FastEmbed** — the same `BAAI/bge-small-en-v1.5` weights through ONNX Runtime. Measured idle RSS: **283 MB**, versus 512+ MB with PyTorch. Local development and evaluation keep Sentence Transformers.
-- **Reranker:** disabled on the Free instance for memory headroom. The UI reports it as disabled and the fourth mode falls back to the calibrated blend; local runs and the evaluation table above use the real cross-encoder.
+- **Frontend:** the React SPA is built, committed and promoted to Vercel's CDN at `/`. API routes are declared before the static mount, so `/api/*` reaches the function while assets are served from the edge.
+- **Backend:** the FastAPI app is exported as a single Vercel Function through `[tool.vercel] entrypoint = "backend.app.main:app"`. The bundle is **486 MB** (Vercel's Python limit is 500 MB), with 2 GB memory and a 300 s maximum duration on Fluid compute.
+- **Inference:** answer generation is a configurable cloud provider (Gemini) and retrieval embeddings run locally in the function. Nothing depends on a laptop or a local Ollama instance.
+- **Embeddings:** the function uses **FastEmbed** — the same `BAAI/bge-small-en-v1.5` weights through ONNX Runtime — because PyTorch pushed the bundle to 5.8 GB. Measured idle RSS: **283 MB**.
+- **Reranker:** disabled in the deployment; the UI reports this and the fourth mode falls back to the calibrated blend. Local runs and the evaluation table above use the real cross-encoder.
+- **Persistence:** Vercel Functions have **no persistent disk**. SQLite, ChromaDB and the model cache live in `/tmp`, which is lost when the instance is replaced. The demo corpus is seeded on first boot, but uploaded documents do not survive a restart or redeploy. **This is the one acceptance criterion the chosen host does not meet**; the fix needs an external store (e.g. Neon/Turso for metadata, Qdrant Cloud for vectors, Vercel Blob for uploads), which requires an account on that service.
 
 ### Environment variables
 
 | Variable | Value on the live demo | Why |
 |---|---|---|
-| `DATA_DIR` | `/data` | persistent volume for SQLite, Chroma, uploads |
+| `DATA_DIR` | `/tmp/rag` | writable function scratch space |
 | `APP_ENV` | `production` | production settings |
-| `DEMO_SEED` | `true` | seed the 14-document public corpus on first boot |
-| `EMBEDDING_PROVIDER` | `fastembed` | ONNX embeddings inside 0.5 GB RAM |
+| `DEMO_SEED` | `true` | seed the 14-document public corpus |
+| `EMBEDDING_PROVIDER` | `fastembed` | ONNX embeddings in the 500 MB bundle |
 | `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | same model as local/evaluation |
-| `FASTEMBED_CACHE_DIR` | `/data/fastembed` | cache weights on the volume |
-| `ENABLE_RERANKER` | `false` | memory headroom on the free instance |
-| `LLM_PROVIDER` | `gemini` or `extractive` | generated answers if a key is present; honest fallback otherwise |
+| `FASTEMBED_CACHE_DIR` | `/tmp/fastembed` | writable model cache (Vercel's `$HOME` is read-only) |
+| `HF_HOME` | `/tmp/hf` | writable Hugging Face cache |
+| `XDG_CACHE_HOME` | `/tmp/cache` | writable XDG cache |
+| `ENABLE_RERANKER` | `false` | bundle and latency headroom |
+| `LLM_PROVIDER` | `extractive` (or `gemini`) | honest fallback; opt in with a key |
 | `LLM_MODEL` | configured Gemini model | must be a model the API exposes |
-| `GEMINI_API_KEY` | host secret | never committed |
+| `GEMINI_API_KEY` | host secret (optional) | never committed |
 | `ALLOWED_ORIGINS` | `*` | public no-login demo |
 
 ### Health and error handling
 
-- `GET /api/health` is the Railway health check and reports database, BM25, vector store, chunk-count agreement and demo-index status.
+- `GET /api/health` reports database, BM25, vector store, chunk-count agreement and demo-index status; the live check returns `status: ok`.
 - If the model provider fails, answer generation falls back to the extractive path and the response says so; retrieval errors return `503` with `code: retrieval_unavailable`.
-- Rate limits: 40 requests/minute for ask/search, 10 uploads/minute per IP.
+- Rate limits: 40 requests/minute for ask/search, 10 uploads/minute per IP, per function instance.
 
 ## Cost and limits
 
 | Item | Cost | Limit |
 |---|---|---|
-| Railway Free plan | **$0/month** | 0.5 GB RAM, 0.5 GB volume, services sleep when idle |
+| Vercel Hobby plan | **$0/month** | 2 GB memory, 300 s function duration, 500 MB Python bundle, no persistent disk |
 | Public HTTPS domain | included | — |
 | Gemini API (optional) | free tier | per-project rate limits; extractive fallback otherwise |
-| Embedding model | $0 | runs on the instance |
+| Embedding model | $0 | FastEmbed runs inside the function |
 
 Trade-offs I accepted deliberately:
 
-- **Always-on vs free:** Railway Free sleeps after roughly 5–10 minutes without traffic. The first visit wakes the service (expect ~15–30 s cold start). A Hobby plan ($5/month) removes this and raises limits.
-- **FastEmbed vs PyTorch in production:** ONNX saves ~230 MB RSS at the cost of a different runtime from local evaluation. The weights and vectors are the same model.
-- **Reranker off on the free instance:** precision loss on the fourth mode, visible in the UI.
-- **Extractive default:** no paid API, no invented answers. Generated explanations are opt-in via a key.
-- **SQLite + Chroma on a small volume:** right for one instance and a demo; a multi-instance deployment needs a shared database and Qdrant/pgvector.
+- **Serverless vs always-on:** the function can be recycled; `/tmp` and the index go with it. Warm answers take ~0.37 s; a fresh instance re-downloads the ONNX weights and re-embeds the demo corpus, so the first request is slower.
+- **FastEmbed vs PyTorch in production:** ONNX keeps the bundle at 486 MB instead of 5.8 GB, at the cost of a different runtime from local evaluation. The weights are the same model.
+- **Reranker off in the deployment:** precision loss on the fourth mode, visible in the UI.
+- **Extractive default:** no paid API and no invented answers. Generated explanations are opt-in via a key.
+- **SQLite + Chroma in `/tmp`:** right for a demo, not for durable multi-instance storage.
 
 ## One real failure and its fix
 
-**Failure:** the first deployment profile loaded PyTorch's Sentence Transformers inside Railway's 0.5 GB Free instance. The process peaked well above the memory limit during embedding, so the container would be OOM-killed on the very first request — a deployment that looks healthy until a recruiter uses it.
+**Failure:** the first Vercel deployment installed PyTorch from the backend requirements and failed the build with *"Total bundle size (5777.92 MB) exceeds the maximum function size (500 MB)"*. The same stack would never fit Vercel's Python function limit.
 
-**Fix:** I added a FastEmbed/ONNX provider that loads the **same `BAAI/bge-small-en-v1.5` weights** without PyTorch, measured the idle RSS at **283 MB**, and switched the deployment profile to it. The reranker is disabled on that instance and the UI states it. Local development and the evaluation run above still use Sentence Transformers, so the published numbers come from the torch path. On the same golden set FastEmbed's dense MRR is 0.942 against 0.940 for the torch path, and the automated tests still pass.
+**Fix:** I split the dependency files — `requirements.txt` is now the slim serverless set, `requirements-full.txt` keeps PyTorch for local/evaluation/Docker — and made the deployment use the FastEmbed ONNX provider. The function bundle is **486 MB** and the full test suite still passes.
 
-A second, related failure: **Render's Free plan** has no persistent disk, so SQLite and Chroma would reset on every restart and uploaded documents would be lost. That violates the persistence requirement, so the deployment uses Railway Free's 0.5 GB volume instead.
+A second failure surfaced after that build succeeded: every request hung because FastEmbed tried to download its weights into Vercel's read-only `$HOME` and retried for minutes (*"I/O error: Read-only file system"*). The fix was to point `FASTEMBED_CACHE_DIR`, `HF_HOME` and `XDG_CACHE_HOME` at `/tmp`, after which the first health check returned in 0.85 s.
+
+A third, structural constraint: **Railway's trial** on this account had expired (deploys refused until a plan is selected) and **Render's Free plan** has no persistent disk. Vercel was the only authenticated host that could run the FastAPI app, so the deployment accepts ephemeral `/tmp` storage and documents it rather than pretending it persists.
 
 ## Limitations
 
+- **No durable persistence on Vercel Free:** uploaded documents and the index do not survive a restart or redeploy. The demo corpus is reseeded. This is the main unmet acceptance criterion.
 - Demo corpus is **synthetic**; metrics are on that corpus, not on external documents.
-- **Cold start:** the free instance sleeps when idle; the first request after a sleep takes ~15–30 s.
-- **Reranker disabled** in the public deployment (0.5 GB RAM); enabled locally. The FastEmbed + PyTorch cross-encoder combination is deliberately not exercised in production.
+- **Cold start:** a new function instance downloads the ONNX weights (~90 MB) and re-embeds 14 documents; expect seconds rather than instant.
+- **Reranker disabled** in the public deployment; enabled locally. The FastEmbed + PyTorch cross-encoder combination is deliberately not exercised in production.
 - **Generated answers require** a Gemini key. Without it, answers are extractive and labelled as such.
 - **No OCR:** image-only PDFs are rejected with an explicit "needs OCR / no text layer" status rather than silently producing empty chunks.
-- **Single instance:** SQLite and Chroma are local to the volume. Scaling horizontally needs shared storage.
-- **Volume size:** 0.5 GB; large private collections are not supported on the free plan.
-- **Rate limits** are per-process, so they reset on restart.
+- **Upload endpoint:** indexing runs synchronously because Vercel does not guarantee background tasks after the response.
+- **Rate limits** are per-instance, so they reset when the function is recycled.
+- **Screenshots** were captured locally against this same commit; the deployed UI is the same build.
 
 ## Demo script for reviewers
 
