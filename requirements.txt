@@ -1,0 +1,16 @@
+# Vercel deployment dependencies.
+#
+# Deliberately excludes torch / sentence-transformers: Vercel's Python function
+# bundle is capped at 500 MB, and the public instance embeds with FastEmbed
+# (ONNX Runtime) instead. Local development and evaluation use
+# backend/requirements.txt, which keeps Sentence Transformers.
+fastapi>=0.115,<1.0
+pydantic>=2.8,<3.0
+pydantic-settings>=2.4,<3.0
+python-multipart>=0.0.9
+httpx>=0.27,<1.0
+pypdf>=5.0,<7.0
+numpy>=1.26,<2.3
+bm25s>=0.2.13,<0.3
+chromadb>=0.6,<1.2
+fastembed>=0.4,<0.8

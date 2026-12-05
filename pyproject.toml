@@ -14,8 +14,12 @@ dependencies = [
   "numpy>=1.26,<2.3",
   "bm25s>=0.2.13,<0.3",
   "chromadb>=0.6,<1.2",
-  "sentence-transformers>=3.0,<6.0",
+  "fastembed>=0.4,<0.8",
 ]
+
+[tool.vercel]
+# Vercel imports this FastAPI instance for the single Python function.
+entrypoint = "backend.app.main:app"
 
 [tool.ruff]
 line-length = 100

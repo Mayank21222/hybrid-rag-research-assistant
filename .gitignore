@@ -11,7 +11,9 @@ htmlcov/
 # Node / frontend build
 frontend/node_modules/
 frontend/dist/
-backend/app/static/
+
+# The built SPA is committed so Vercel can serve it CDN-first without a Node
+# toolchain in the Python function build. Docker rebuilds it in its own stage.
 
 # Runtime state – never commit indexes, uploads or local databases
 backend/data/app.db
