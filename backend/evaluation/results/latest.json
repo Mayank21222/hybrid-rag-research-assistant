@@ -1,0 +1,4981 @@
+{
+  "available": true,
+  "corpus_type": "synthetic public demo corpus",
+  "dataset_name": "Northwind Robotics synthetic demo corpus — golden retrieval set",
+  "dataset_size": 48,
+  "answerable_questions": 40,
+  "unanswerable_questions": 8,
+  "generated_at": "2026-12-05T11:39:40.989868+00:00",
+  "chunk_size": 900,
+  "chunk_overlap": 150,
+  "embedding_provider": "sentence_transformers",
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "answer_mode": "extractive (no LLM; evaluation is reproducible offline)",
+  "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+  "modes": [
+    {
+      "mode": "bm25",
+      "label": "BM25 only",
+      "recall_at_5": 1.0,
+      "hit_rate_at_5": 1.0,
+      "mrr": 0.9812,
+      "citation_verification_rate": 1.0,
+      "answer_accuracy": 0.975,
+      "abstention_rate_unanswerable": 1.0,
+      "false_abstention_rate": 0.0,
+      "mean_latency_ms": 5.39,
+      "p95_latency_ms": 7.04,
+      "queries": 48
+    },
+    {
+      "mode": "dense",
+      "label": "Dense only",
+      "recall_at_5": 1.0,
+      "hit_rate_at_5": 1.0,
+      "mrr": 0.9396,
+      "citation_verification_rate": 1.0,
+      "answer_accuracy": 0.975,
+      "abstention_rate_unanswerable": 1.0,
+      "false_abstention_rate": 0.0,
+      "mean_latency_ms": 11.49,
+      "p95_latency_ms": 13.27,
+      "queries": 48
+    },
+    {
+      "mode": "hybrid",
+      "label": "Hybrid + RRF",
+      "recall_at_5": 1.0,
+      "hit_rate_at_5": 1.0,
+      "mrr": 0.9875,
+      "citation_verification_rate": 1.0,
+      "answer_accuracy": 1.0,
+      "abstention_rate_unanswerable": 1.0,
+      "false_abstention_rate": 0.0,
+      "mean_latency_ms": 13.14,
+      "p95_latency_ms": 16.94,
+      "queries": 48
+    },
+    {
+      "mode": "hybrid_rerank",
+      "label": "Hybrid + RRF + rerank",
+      "recall_at_5": 1.0,
+      "hit_rate_at_5": 1.0,
+      "mrr": 1.0,
+      "citation_verification_rate": 1.0,
+      "answer_accuracy": 1.0,
+      "abstention_rate_unanswerable": 1.0,
+      "false_abstention_rate": 0.0,
+      "mean_latency_ms": 148.58,
+      "p95_latency_ms": 170.49,
+      "queries": 48
+    }
+  ],
+  "per_question": [
+    {
+      "mode": "bm25",
+      "id": "q01",
+      "question": "In what year was Northwind Robotics founded?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c2",
+        "demo-quality-q3::c1",
+        "demo-helios::c1",
+        "demo-company-overview::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c2",
+        "demo-quality-q3::c1"
+      ],
+      "latency_ms": 7.04
+    },
+    {
+      "mode": "bm25",
+      "id": "q02",
+      "question": "Where is Northwind Robotics headquartered?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c0",
+        "demo-company-overview::c3",
+        "demo-company-overview::c2",
+        "demo-company-overview::c1",
+        "demo-environmental::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 0.25,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c0",
+        "demo-company-overview::c3",
+        "demo-company-overview::c2"
+      ],
+      "latency_ms": 4.72
+    },
+    {
+      "mode": "bm25",
+      "id": "q03",
+      "question": "How many people does Northwind Robotics employ?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-incident-runbook::c0",
+        "demo-company-overview::c2",
+        "demo-company-overview::c0",
+        "demo-company-overview::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-incident-runbook::c0",
+        "demo-company-overview::c2"
+      ],
+      "latency_ms": 4.9
+    },
+    {
+      "mode": "bm25",
+      "id": "q04",
+      "question": "Who is the chief executive officer of Northwind Robotics?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-data-retention::c2",
+        "demo-company-overview::c0",
+        "demo-company-overview::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-data-retention::c2",
+        "demo-company-overview::c0"
+      ],
+      "latency_ms": 5.66
+    },
+    {
+      "mode": "bm25",
+      "id": "q05",
+      "question": "Which three products make up the Northwind product line?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-quality-q3::c2",
+        "demo-incident-runbook::c0",
+        "demo-environmental::c2",
+        "demo-quality-q3::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-quality-q3::c2",
+        "demo-incident-runbook::c0"
+      ],
+      "latency_ms": 5.71
+    },
+    {
+      "mode": "bm25",
+      "id": "q06",
+      "question": "What is the detection range of the TS-999 thermal scanner?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-helios::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-helios::c1"
+      ],
+      "latency_ms": 6.12
+    },
+    {
+      "mode": "bm25",
+      "id": "q07",
+      "question": "What thermal resolution does the TS-999 offer?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-incident-runbook::c2",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-incident-runbook::c2",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "latency_ms": 5.96
+    },
+    {
+      "mode": "bm25",
+      "id": "q08",
+      "question": "What is the IP rating of the TS-999?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-warranty::c1",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-warranty::c1"
+      ],
+      "latency_ms": 6.86
+    },
+    {
+      "mode": "bm25",
+      "id": "q09",
+      "question": "How long does the TS-999 battery last on a typical inspection?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-quick-start::c0",
+        "demo-incident-runbook::c3",
+        "demo-ts-999-quick-start::c3",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "latency_ms": 7.26
+    },
+    {
+      "mode": "bm25",
+      "id": "q10",
+      "question": "How much does the TS-999 scanner weigh?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-incident-runbook::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3"
+      ],
+      "latency_ms": 5.56
+    },
+    {
+      "mode": "bm25",
+      "id": "q11",
+      "question": "What is the operating temperature range of the TS-999?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-helios::c1",
+        "demo-ts-999-datasheet::c1",
+        "demo-helios::c3",
+        "demo-warranty::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-helios::c1",
+        "demo-ts-999-datasheet::c1"
+      ],
+      "latency_ms": 5.42
+    },
+    {
+      "mode": "bm25",
+      "id": "q12",
+      "question": "What is the list price of one TS-999 unit?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-company-overview::c2",
+        "demo-warranty::c2",
+        "demo-ts-999-quick-start::c0",
+        "demo-quality-q3::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-quick-start::c0",
+        "demo-quality-q3::c0"
+      ],
+      "latency_ms": 6.93
+    },
+    {
+      "mode": "bm25",
+      "id": "q13",
+      "question": "How often should a TS-999 be recalibrated?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-incident-runbook::c0",
+        "demo-field-checklist::c3",
+        "demo-warranty::c2",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-field-checklist::c3"
+      ],
+      "latency_ms": 6.11
+    },
+    {
+      "mode": "bm25",
+      "id": "q14",
+      "question": "How quickly must a P1 incident be escalated?",
+      "answerable": true,
+      "category": "incident",
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c0",
+        "demo-incident-runbook::c2",
+        "demo-vendor-security::c2",
+        "demo-incident-runbook::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c0",
+        "demo-incident-runbook::c2"
+      ],
+      "latency_ms": 4.63
+    },
+    {
+      "mode": "bm25",
+      "id": "q15",
+      "question": "What is the escalation target for a P2 incident?",
+      "answerable": true,
+      "category": "incident",
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-warranty::c2",
+        "demo-security-awareness::c2",
+        "demo-incident-runbook::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-warranty::c2"
+      ],
+      "latency_ms": 5.07
+    },
+    {
+      "mode": "bm25",
+      "id": "q16",
+      "question": "When is a postmortem due after a P1 or P2 incident?",
+      "answerable": true,
+      "category": "incident",
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c2",
+        "demo-incident-runbook::c1",
+        "demo-warranty::c2",
+        "demo-warranty::c1",
+        "demo-api-guide::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-incident-runbook::c2",
+        "demo-incident-runbook::c1",
+        "demo-warranty::c1"
+      ],
+      "latency_ms": 5.62
+    },
+    {
+      "mode": "bm25",
+      "id": "q18",
+      "question": "How long are application logs retained?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-incident-runbook::c0",
+        "demo-field-checklist::c3",
+        "demo-field-checklist::c2",
+        "demo-helios::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-field-checklist::c3",
+        "demo-field-checklist::c2"
+      ],
+      "latency_ms": 4.64
+    },
+    {
+      "mode": "bm25",
+      "id": "q19",
+      "question": "How long are signed contracts and invoices retained?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-vendor-security::c3",
+        "demo-api-guide::c3",
+        "demo-incident-runbook::c0",
+        "demo-helios::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "latency_ms": 5.08
+    },
+    {
+      "mode": "bm25",
+      "id": "q20",
+      "question": "How quickly is personal data removed after an account is deleted?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-data-retention::c2",
+        "demo-ts-999-quick-start::c1",
+        "demo-vendor-security::c3",
+        "demo-data-retention::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-data-retention::c2",
+        "demo-vendor-security::c3"
+      ],
+      "latency_ms": 5.01
+    },
+    {
+      "mode": "bm25",
+      "id": "q22",
+      "question": "What is the base URL of the Atlas Telemetry API?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c0",
+        "demo-api-guide::c3",
+        "demo-api-guide::c2",
+        "demo-incident-runbook::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c0",
+        "demo-incident-runbook::c0"
+      ],
+      "latency_ms": 5.01
+    },
+    {
+      "mode": "bm25",
+      "id": "q23",
+      "question": "How long is an Atlas API access token valid?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c2",
+        "demo-api-guide::c0",
+        "demo-api-guide::c3",
+        "demo-incident-runbook::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c0"
+      ],
+      "latency_ms": 5.14
+    },
+    {
+      "mode": "bm25",
+      "id": "q24",
+      "question": "What is the telemetry API rate limit per tenant?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c2",
+        "demo-api-guide::c0",
+        "demo-api-guide::c3",
+        "demo-api-guide::c1",
+        "demo-quality-q3::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c2",
+        "demo-api-guide::c0"
+      ],
+      "latency_ms": 5.46
+    },
+    {
+      "mode": "bm25",
+      "id": "q26",
+      "question": "How are Atlas webhook payloads signed?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c3",
+        "demo-incident-runbook::c0",
+        "demo-data-retention::c1",
+        "demo-security-awareness::c1",
+        "demo-api-guide::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c3",
+        "demo-incident-runbook::c0",
+        "demo-data-retention::c1"
+      ],
+      "latency_ms": 5.31
+    },
+    {
+      "mode": "bm25",
+      "id": "q27",
+      "question": "How early must the site survey be completed before installation?",
+      "answerable": true,
+      "category": "deployment",
+      "expected_chunk_ids": [
+        "demo-field-checklist::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-field-checklist::c1",
+        "demo-field-checklist::c2",
+        "demo-field-checklist::c0",
+        "demo-vendor-security::c1",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-field-checklist::c1",
+        "demo-field-checklist::c2",
+        "demo-field-checklist::c0"
+      ],
+      "latency_ms": 4.62
+    },
+    {
+      "mode": "bm25",
+      "id": "q28",
+      "question": "At what height should a Sentry Dock be mounted?",
+      "answerable": true,
+      "category": "deployment",
+      "expected_chunk_ids": [
+        "demo-field-checklist::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-field-checklist::c2",
+        "demo-environmental::c0",
+        "demo-ts-999-quick-start::c0",
+        "demo-warranty::c0",
+        "demo-helios::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-field-checklist::c2",
+        "demo-environmental::c0",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "latency_ms": 6.24
+    },
+    {
+      "mode": "bm25",
+      "id": "q29",
+      "question": "Which security certifications must a Tier 1 supplier provide?",
+      "answerable": true,
+      "category": "security",
+      "expected_chunk_ids": [
+        "demo-vendor-security::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c1",
+        "demo-vendor-security::c2",
+        "demo-firmware-421::c1",
+        "demo-vendor-security::c3",
+        "demo-ts-999-datasheet::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c1",
+        "demo-vendor-security::c2"
+      ],
+      "latency_ms": 4.97
+    },
+    {
+      "mode": "bm25",
+      "id": "q30",
+      "question": "How quickly must a supplier remediate a critical vulnerability?",
+      "answerable": true,
+      "category": "security",
+      "expected_chunk_ids": [
+        "demo-vendor-security::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c1",
+        "demo-incident-runbook::c0",
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c2"
+      ],
+      "latency_ms": 5.45
+    },
+    {
+      "mode": "bm25",
+      "id": "q31",
+      "question": "How quickly must a supplier report a security incident affecting Northwind data?",
+      "answerable": true,
+      "category": "security",
+      "expected_chunk_ids": [
+        "demo-vendor-security::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c2",
+        "demo-incident-runbook::c0",
+        "demo-vendor-security::c1",
+        "demo-security-awareness::c1",
+        "demo-vendor-security::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c2",
+        "demo-incident-runbook::c0",
+        "demo-vendor-security::c1"
+      ],
+      "latency_ms": 5.47
+    },
+    {
+      "mode": "bm25",
+      "id": "q32",
+      "question": "How long is the standard TS-999 hardware warranty?",
+      "answerable": true,
+      "category": "support",
+      "expected_chunk_ids": [
+        "demo-warranty::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-warranty::c1",
+        "demo-warranty::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-company-overview::c2",
+        "demo-incident-runbook::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-warranty::c1",
+        "demo-warranty::c0"
+      ],
+      "latency_ms": 5.62
+    },
+    {
+      "mode": "bm25",
+      "id": "q34",
+      "question": "What is the support response target for a P2 issue?",
+      "answerable": true,
+      "category": "support",
+      "expected_chunk_ids": [
+        "demo-warranty::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-warranty::c2",
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-warranty::c1",
+        "demo-incident-runbook::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-warranty::c2"
+      ],
+      "latency_ms": 5.08
+    },
+    {
+      "mode": "bm25",
+      "id": "q35",
+      "question": "Which CVE is patched by firmware 4.2.1?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_chunk_ids": [
+        "demo-firmware-421::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c2",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c3",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c3"
+      ],
+      "latency_ms": 4.09
+    },
+    {
+      "mode": "bm25",
+      "id": "q36",
+      "question": "By how much did firmware 4.2.1 improve the battery runtime estimate?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_chunk_ids": [
+        "demo-firmware-421::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-firmware-421::c2",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c3",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-firmware-421::c2"
+      ],
+      "latency_ms": 4.45
+    },
+    {
+      "mode": "bm25",
+      "id": "q37",
+      "question": "What is the rollback window after installing firmware 4.2.1?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_chunk_ids": [
+        "demo-firmware-421::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-firmware-421::c3",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c1",
+        "demo-ts-999-quick-start::c1",
+        "demo-firmware-421::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-firmware-421::c3",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "latency_ms": 4.91
+    },
+    {
+      "mode": "bm25",
+      "id": "q38",
+      "question": "How many TS-999 units were manufactured in Q3 2026 and what was the defect rate?",
+      "answerable": true,
+      "category": "quality",
+      "expected_chunk_ids": [
+        "demo-quality-q3::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-quality-q3::c1",
+        "demo-quality-q3::c2",
+        "demo-quality-q3::c0",
+        "demo-helios::c1",
+        "demo-firmware-421::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-quality-q3::c1",
+        "demo-quality-q3::c0",
+        "demo-firmware-421::c0"
+      ],
+      "latency_ms": 5.77
+    },
+    {
+      "mode": "bm25",
+      "id": "q39",
+      "question": "What outcomes did Helios Solar Farm measure after deploying Northwind scanners?",
+      "answerable": true,
+      "category": "case-study",
+      "expected_chunk_ids": [
+        "demo-helios::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-helios::c2",
+        "demo-helios::c0",
+        "demo-helios::c1",
+        "demo-helios::c3",
+        "demo-company-overview::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-helios::c2",
+        "demo-helios::c0"
+      ],
+      "latency_ms": 4.94
+    },
+    {
+      "mode": "bm25",
+      "id": "q40",
+      "question": "How many TS-999 scanners did Helios Solar Farm install?",
+      "answerable": true,
+      "category": "case-study",
+      "expected_chunk_ids": [
+        "demo-helios::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-helios::c1",
+        "demo-helios::c0",
+        "demo-helios::c3",
+        "demo-helios::c2",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-helios::c1",
+        "demo-helios::c0",
+        "demo-helios::c3"
+      ],
+      "latency_ms": 5.0
+    },
+    {
+      "mode": "bm25",
+      "id": "q41",
+      "question": "Within what time must employees report suspected phishing?",
+      "answerable": true,
+      "category": "security-awareness",
+      "expected_chunk_ids": [
+        "demo-security-awareness::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-security-awareness::c1",
+        "demo-vendor-security::c2",
+        "demo-incident-runbook::c3",
+        "demo-security-awareness::c2",
+        "demo-quality-q3::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-security-awareness::c1"
+      ],
+      "latency_ms": 4.78
+    },
+    {
+      "mode": "bm25",
+      "id": "q42",
+      "question": "What does an amber status LED mean on the TS-999?",
+      "answerable": true,
+      "category": "pdf",
+      "expected_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-quick-start::c0",
+        "demo-incident-runbook::c3",
+        "demo-incident-runbook::c1",
+        "demo-ts-999-datasheet::c2",
+        "demo-company-overview::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ],
+      "latency_ms": 6.44
+    },
+    {
+      "mode": "bm25",
+      "id": "q43",
+      "question": "What is included in the TS-999 shipping box?",
+      "answerable": true,
+      "category": "pdf",
+      "expected_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-quick-start::c1",
+        "demo-ts-999-datasheet::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c2"
+      ],
+      "latency_ms": 6.45
+    },
+    {
+      "mode": "bm25",
+      "id": "q44",
+      "question": "Is the TS-999 compliant with the EU RoHS directive?",
+      "answerable": true,
+      "category": "environmental",
+      "expected_chunk_ids": [
+        "demo-environmental::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-environmental::c1",
+        "demo-data-retention::c2",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-helios::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-environmental::c1"
+      ],
+      "latency_ms": 6.33
+    },
+    {
+      "mode": "bm25",
+      "id": "q45",
+      "question": "Who won the 2026 FIFA World Cup?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-quality-q3::c0",
+        "demo-quality-q3::c2",
+        "demo-quality-q3::c1",
+        "demo-security-awareness::c0",
+        "demo-firmware-421::c0"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 3.24
+    },
+    {
+      "mode": "bm25",
+      "id": "q46",
+      "question": "What is the annual salary of the Northwind chief financial officer?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-security-awareness::c2",
+        "demo-data-retention::c2",
+        "demo-company-overview::c2"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 3.98
+    },
+    {
+      "mode": "bm25",
+      "id": "q47",
+      "question": "How many days of parental leave do Northwind employees receive?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-warranty::c2",
+        "demo-incident-runbook::c0",
+        "demo-security-awareness::c1",
+        "demo-security-awareness::c2",
+        "demo-vendor-security::c2"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 3.57
+    },
+    {
+      "mode": "bm25",
+      "id": "q48",
+      "question": "What is the maximum wind speed the TS-999 enclosure can withstand?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c2",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c0",
+        "demo-security-awareness::c1",
+        "demo-data-retention::c1"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 5.49
+    },
+    {
+      "mode": "bm25",
+      "id": "q49",
+      "question": "What is the street address of the Northwind Austin office?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-data-retention::c2",
+        "demo-security-awareness::c2",
+        "demo-warranty::c1"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 3.96
+    },
+    {
+      "mode": "bm25",
+      "id": "q50",
+      "question": "What is the annual subscription price of Atlas Fleet Controller?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c2",
+        "demo-incident-runbook::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-helios::c1",
+        "demo-ts-999-quick-start::c2"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 11.45
+    },
+    {
+      "mode": "bm25",
+      "id": "q51",
+      "question": "How many patents does Northwind Robotics hold?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c0",
+        "demo-company-overview::c2",
+        "demo-company-overview::c0",
+        "demo-company-overview::c3",
+        "demo-company-overview::c1"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 3.86
+    },
+    {
+      "mode": "bm25",
+      "id": "q52",
+      "question": "What are the physical dimensions of the Sentry Dock enclosure?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-environmental::c0",
+        "demo-ts-999-datasheet::c2",
+        "demo-warranty::c0",
+        "demo-field-checklist::c2",
+        "demo-helios::c1"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 3.34
+    },
+    {
+      "mode": "dense",
+      "id": "q01",
+      "question": "In what year was Northwind Robotics founded?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c3",
+        "demo-company-overview::c2",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c3"
+      ],
+      "latency_ms": 12.03
+    },
+    {
+      "mode": "dense",
+      "id": "q02",
+      "question": "Where is Northwind Robotics headquartered?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c3",
+        "demo-company-overview::c2",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c3"
+      ],
+      "latency_ms": 12.08
+    },
+    {
+      "mode": "dense",
+      "id": "q03",
+      "question": "How many people does Northwind Robotics employ?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c3",
+        "demo-company-overview::c2",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c3"
+      ],
+      "latency_ms": 11.72
+    },
+    {
+      "mode": "dense",
+      "id": "q04",
+      "question": "Who is the chief executive officer of Northwind Robotics?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c2",
+        "demo-company-overview::c3",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-warranty::c0"
+      ],
+      "latency_ms": 11.44
+    },
+    {
+      "mode": "dense",
+      "id": "q05",
+      "question": "Which three products make up the Northwind product line?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c0",
+        "demo-company-overview::c2",
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 0.3333333333333333,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c0",
+        "demo-company-overview::c1"
+      ],
+      "latency_ms": 11.71
+    },
+    {
+      "mode": "dense",
+      "id": "q06",
+      "question": "What is the detection range of the TS-999 thermal scanner?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "latency_ms": 13.46
+    },
+    {
+      "mode": "dense",
+      "id": "q07",
+      "question": "What thermal resolution does the TS-999 offer?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3"
+      ],
+      "latency_ms": 11.93
+    },
+    {
+      "mode": "dense",
+      "id": "q08",
+      "question": "What is the IP rating of the TS-999?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c2",
+        "demo-quality-q3::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 0.25,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c1"
+      ],
+      "latency_ms": 11.82
+    },
+    {
+      "mode": "dense",
+      "id": "q09",
+      "question": "How long does the TS-999 battery last on a typical inspection?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-quick-start::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "latency_ms": 12.14
+    },
+    {
+      "mode": "dense",
+      "id": "q10",
+      "question": "How much does the TS-999 scanner weigh?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c3"
+      ],
+      "latency_ms": 12.37
+    },
+    {
+      "mode": "dense",
+      "id": "q11",
+      "question": "What is the operating temperature range of the TS-999?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "latency_ms": 11.62
+    },
+    {
+      "mode": "dense",
+      "id": "q12",
+      "question": "What is the list price of one TS-999 unit?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-quality-q3::c0",
+        "demo-ts-999-datasheet::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-quality-q3::c0"
+      ],
+      "latency_ms": 13.47
+    },
+    {
+      "mode": "dense",
+      "id": "q13",
+      "question": "How often should a TS-999 be recalibrated?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-api-guide::c2",
+        "demo-quality-q3::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c1"
+      ],
+      "latency_ms": 12.34
+    },
+    {
+      "mode": "dense",
+      "id": "q14",
+      "question": "How quickly must a P1 incident be escalated?",
+      "answerable": true,
+      "category": "incident",
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-warranty::c2",
+        "demo-incident-runbook::c3",
+        "demo-vendor-security::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-warranty::c2"
+      ],
+      "latency_ms": 11.23
+    },
+    {
+      "mode": "dense",
+      "id": "q15",
+      "question": "What is the escalation target for a P2 incident?",
+      "answerable": true,
+      "category": "incident",
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-warranty::c2",
+        "demo-incident-runbook::c0",
+        "demo-vendor-security::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-warranty::c2"
+      ],
+      "latency_ms": 10.9
+    },
+    {
+      "mode": "dense",
+      "id": "q16",
+      "question": "When is a postmortem due after a P1 or P2 incident?",
+      "answerable": true,
+      "category": "incident",
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c2",
+        "demo-incident-runbook::c1",
+        "demo-warranty::c2",
+        "demo-incident-runbook::c3",
+        "demo-environmental::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-incident-runbook::c2",
+        "demo-incident-runbook::c1"
+      ],
+      "latency_ms": 12.19
+    },
+    {
+      "mode": "dense",
+      "id": "q18",
+      "question": "How long are application logs retained?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-firmware-421::c3",
+        "demo-vendor-security::c2",
+        "demo-data-retention::c0",
+        "demo-field-checklist::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-field-checklist::c3"
+      ],
+      "latency_ms": 11.31
+    },
+    {
+      "mode": "dense",
+      "id": "q19",
+      "question": "How long are signed contracts and invoices retained?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-vendor-security::c1",
+        "demo-firmware-421::c3",
+        "demo-vendor-security::c3",
+        "demo-data-retention::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "latency_ms": 11.62
+    },
+    {
+      "mode": "dense",
+      "id": "q20",
+      "question": "How quickly is personal data removed after an account is deleted?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-data-retention::c0",
+        "demo-data-retention::c2",
+        "demo-firmware-421::c3",
+        "demo-vendor-security::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-data-retention::c0",
+        "demo-data-retention::c2"
+      ],
+      "latency_ms": 11.73
+    },
+    {
+      "mode": "dense",
+      "id": "q22",
+      "question": "What is the base URL of the Atlas Telemetry API?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c2",
+        "demo-api-guide::c0",
+        "demo-api-guide::c3",
+        "demo-ts-999-quick-start::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c0"
+      ],
+      "latency_ms": 11.3
+    },
+    {
+      "mode": "dense",
+      "id": "q23",
+      "question": "How long is an Atlas API access token valid?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c3",
+        "demo-api-guide::c2",
+        "demo-ts-999-quick-start::c2",
+        "demo-api-guide::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c0"
+      ],
+      "latency_ms": 11.56
+    },
+    {
+      "mode": "dense",
+      "id": "q24",
+      "question": "What is the telemetry API rate limit per tenant?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c2",
+        "demo-api-guide::c3",
+        "demo-api-guide::c1",
+        "demo-ts-999-datasheet::c3",
+        "demo-api-guide::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c2",
+        "demo-api-guide::c0"
+      ],
+      "latency_ms": 11.02
+    },
+    {
+      "mode": "dense",
+      "id": "q26",
+      "question": "How are Atlas webhook payloads signed?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c3",
+        "demo-api-guide::c1",
+        "demo-ts-999-quick-start::c2",
+        "demo-api-guide::c0",
+        "demo-api-guide::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c3",
+        "demo-ts-999-quick-start::c2",
+        "demo-api-guide::c0"
+      ],
+      "latency_ms": 11.35
+    },
+    {
+      "mode": "dense",
+      "id": "q27",
+      "question": "How early must the site survey be completed before installation?",
+      "answerable": true,
+      "category": "deployment",
+      "expected_chunk_ids": [
+        "demo-field-checklist::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-field-checklist::c1",
+        "demo-field-checklist::c3",
+        "demo-incident-runbook::c2",
+        "demo-field-checklist::c2",
+        "demo-firmware-421::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-field-checklist::c1",
+        "demo-field-checklist::c3",
+        "demo-field-checklist::c2"
+      ],
+      "latency_ms": 10.54
+    },
+    {
+      "mode": "dense",
+      "id": "q28",
+      "question": "At what height should a Sentry Dock be mounted?",
+      "answerable": true,
+      "category": "deployment",
+      "expected_chunk_ids": [
+        "demo-field-checklist::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-field-checklist::c2",
+        "demo-warranty::c0",
+        "demo-ts-999-quick-start::c0",
+        "demo-environmental::c0",
+        "demo-field-checklist::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-field-checklist::c2",
+        "demo-warranty::c0",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "latency_ms": 11.74
+    },
+    {
+      "mode": "dense",
+      "id": "q29",
+      "question": "Which security certifications must a Tier 1 supplier provide?",
+      "answerable": true,
+      "category": "security",
+      "expected_chunk_ids": [
+        "demo-vendor-security::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c1",
+        "demo-vendor-security::c3",
+        "demo-vendor-security::c0",
+        "demo-company-overview::c3",
+        "demo-vendor-security::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c1",
+        "demo-vendor-security::c0",
+        "demo-vendor-security::c2"
+      ],
+      "latency_ms": 10.66
+    },
+    {
+      "mode": "dense",
+      "id": "q30",
+      "question": "How quickly must a supplier remediate a critical vulnerability?",
+      "answerable": true,
+      "category": "security",
+      "expected_chunk_ids": [
+        "demo-vendor-security::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c1",
+        "demo-incident-runbook::c1",
+        "demo-warranty::c2",
+        "demo-vendor-security::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c2"
+      ],
+      "latency_ms": 11.52
+    },
+    {
+      "mode": "dense",
+      "id": "q31",
+      "question": "How quickly must a supplier report a security incident affecting Northwind data?",
+      "answerable": true,
+      "category": "security",
+      "expected_chunk_ids": [
+        "demo-vendor-security::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c1",
+        "demo-vendor-security::c0",
+        "demo-vendor-security::c3",
+        "demo-incident-runbook::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c1",
+        "demo-vendor-security::c0"
+      ],
+      "latency_ms": 10.63
+    },
+    {
+      "mode": "dense",
+      "id": "q32",
+      "question": "How long is the standard TS-999 hardware warranty?",
+      "answerable": true,
+      "category": "support",
+      "expected_chunk_ids": [
+        "demo-warranty::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-warranty::c0",
+        "demo-warranty::c1",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 0.5,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-warranty::c0",
+        "demo-warranty::c1"
+      ],
+      "latency_ms": 12.29
+    },
+    {
+      "mode": "dense",
+      "id": "q34",
+      "question": "What is the support response target for a P2 issue?",
+      "answerable": true,
+      "category": "support",
+      "expected_chunk_ids": [
+        "demo-warranty::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-warranty::c2",
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-incident-runbook::c0",
+        "demo-incident-runbook::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-warranty::c2"
+      ],
+      "latency_ms": 10.7
+    },
+    {
+      "mode": "dense",
+      "id": "q35",
+      "question": "Which CVE is patched by firmware 4.2.1?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_chunk_ids": [
+        "demo-firmware-421::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c2",
+        "demo-firmware-421::c3",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c3"
+      ],
+      "latency_ms": 10.47
+    },
+    {
+      "mode": "dense",
+      "id": "q36",
+      "question": "By how much did firmware 4.2.1 improve the battery runtime estimate?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_chunk_ids": [
+        "demo-firmware-421::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-firmware-421::c2",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c3",
+        "demo-firmware-421::c1",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-firmware-421::c2"
+      ],
+      "latency_ms": 10.54
+    },
+    {
+      "mode": "dense",
+      "id": "q37",
+      "question": "What is the rollback window after installing firmware 4.2.1?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_chunk_ids": [
+        "demo-firmware-421::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-firmware-421::c3",
+        "demo-firmware-421::c2",
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c0",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-firmware-421::c3",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "latency_ms": 11.45
+    },
+    {
+      "mode": "dense",
+      "id": "q38",
+      "question": "How many TS-999 units were manufactured in Q3 2026 and what was the defect rate?",
+      "answerable": true,
+      "category": "quality",
+      "expected_chunk_ids": [
+        "demo-quality-q3::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-quality-q3::c1",
+        "demo-quality-q3::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c0",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-quality-q3::c1",
+        "demo-quality-q3::c0"
+      ],
+      "latency_ms": 11.76
+    },
+    {
+      "mode": "dense",
+      "id": "q39",
+      "question": "What outcomes did Helios Solar Farm measure after deploying Northwind scanners?",
+      "answerable": true,
+      "category": "case-study",
+      "expected_chunk_ids": [
+        "demo-helios::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-helios::c2",
+        "demo-helios::c0",
+        "demo-helios::c1",
+        "demo-helios::c3",
+        "demo-company-overview::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-helios::c2",
+        "demo-helios::c0"
+      ],
+      "latency_ms": 10.7
+    },
+    {
+      "mode": "dense",
+      "id": "q40",
+      "question": "How many TS-999 scanners did Helios Solar Farm install?",
+      "answerable": true,
+      "category": "case-study",
+      "expected_chunk_ids": [
+        "demo-helios::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-helios::c1",
+        "demo-helios::c3",
+        "demo-helios::c0",
+        "demo-helios::c2",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-helios::c1",
+        "demo-helios::c3",
+        "demo-helios::c0"
+      ],
+      "latency_ms": 11.37
+    },
+    {
+      "mode": "dense",
+      "id": "q41",
+      "question": "Within what time must employees report suspected phishing?",
+      "answerable": true,
+      "category": "security-awareness",
+      "expected_chunk_ids": [
+        "demo-security-awareness::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c1",
+        "demo-security-awareness::c1",
+        "demo-incident-runbook::c1",
+        "demo-security-awareness::c2",
+        "demo-vendor-security::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 0.5,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c1",
+        "demo-security-awareness::c1"
+      ],
+      "latency_ms": 12.17
+    },
+    {
+      "mode": "dense",
+      "id": "q42",
+      "question": "What does an amber status LED mean on the TS-999?",
+      "answerable": true,
+      "category": "pdf",
+      "expected_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c2",
+        "demo-environmental::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ],
+      "latency_ms": 12.52
+    },
+    {
+      "mode": "dense",
+      "id": "q43",
+      "question": "What is included in the TS-999 shipping box?",
+      "answerable": true,
+      "category": "pdf",
+      "expected_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-environmental::c1",
+        "demo-field-checklist::c0",
+        "demo-ts-999-datasheet::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-environmental::c1"
+      ],
+      "latency_ms": 13.27
+    },
+    {
+      "mode": "dense",
+      "id": "q44",
+      "question": "Is the TS-999 compliant with the EU RoHS directive?",
+      "answerable": true,
+      "category": "environmental",
+      "expected_chunk_ids": [
+        "demo-environmental::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-environmental::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-api-guide::c1",
+        "demo-ts-999-datasheet::c3",
+        "demo-field-checklist::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-environmental::c1"
+      ],
+      "latency_ms": 13.23
+    },
+    {
+      "mode": "dense",
+      "id": "q45",
+      "question": "Who won the 2026 FIFA World Cup?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-quality-q3::c0",
+        "demo-quality-q3::c2",
+        "demo-quality-q3::c1",
+        "demo-security-awareness::c0",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 9.56
+    },
+    {
+      "mode": "dense",
+      "id": "q46",
+      "question": "What is the annual salary of the Northwind chief financial officer?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-quality-q3::c1",
+        "demo-company-overview::c2",
+        "demo-company-overview::c1",
+        "demo-warranty::c1",
+        "demo-company-overview::c3"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 10.74
+    },
+    {
+      "mode": "dense",
+      "id": "q47",
+      "question": "How many days of parental leave do Northwind employees receive?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-warranty::c1",
+        "demo-warranty::c2",
+        "demo-vendor-security::c2",
+        "demo-data-retention::c2",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 11.15
+    },
+    {
+      "mode": "dense",
+      "id": "q48",
+      "question": "What is the maximum wind speed the TS-999 enclosure can withstand?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-environmental::c1",
+        "demo-ts-999-datasheet::c3",
+        "demo-warranty::c0",
+        "demo-ts-999-datasheet::c1"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 12.88
+    },
+    {
+      "mode": "dense",
+      "id": "q49",
+      "question": "What is the street address of the Northwind Austin office?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-environmental::c0",
+        "demo-vendor-security::c0",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 9.6
+    },
+    {
+      "mode": "dense",
+      "id": "q50",
+      "question": "What is the annual subscription price of Atlas Fleet Controller?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c2",
+        "demo-api-guide::c2",
+        "demo-ts-999-quick-start::c2",
+        "demo-api-guide::c3",
+        "demo-api-guide::c0"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 10.12
+    },
+    {
+      "mode": "dense",
+      "id": "q51",
+      "question": "How many patents does Northwind Robotics hold?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-warranty::c0",
+        "demo-company-overview::c2",
+        "demo-company-overview::c3"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 9.74
+    },
+    {
+      "mode": "dense",
+      "id": "q52",
+      "question": "What are the physical dimensions of the Sentry Dock enclosure?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-field-checklist::c2",
+        "demo-warranty::c0",
+        "demo-ts-999-quick-start::c0",
+        "demo-environmental::c0",
+        "demo-company-overview::c1"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 10.06
+    },
+    {
+      "mode": "hybrid",
+      "id": "q01",
+      "question": "In what year was Northwind Robotics founded?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c2",
+        "demo-company-overview::c0",
+        "demo-company-overview::c3",
+        "demo-quality-q3::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c2",
+        "demo-company-overview::c0"
+      ],
+      "latency_ms": 11.32
+    },
+    {
+      "mode": "hybrid",
+      "id": "q02",
+      "question": "Where is Northwind Robotics headquartered?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c0",
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-company-overview::c2",
+        "demo-environmental::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 0.5,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c0",
+        "demo-company-overview::c1",
+        "demo-company-overview::c3"
+      ],
+      "latency_ms": 11.03
+    },
+    {
+      "mode": "hybrid",
+      "id": "q03",
+      "question": "How many people does Northwind Robotics employ?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c2",
+        "demo-company-overview::c3",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c2"
+      ],
+      "latency_ms": 11.63
+    },
+    {
+      "mode": "hybrid",
+      "id": "q04",
+      "question": "Who is the chief executive officer of Northwind Robotics?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-company-overview::c0",
+        "demo-company-overview::c2",
+        "demo-data-retention::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-data-retention::c2"
+      ],
+      "latency_ms": 12.29
+    },
+    {
+      "mode": "hybrid",
+      "id": "q05",
+      "question": "Which three products make up the Northwind product line?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-quality-q3::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c2",
+        "demo-warranty::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "latency_ms": 12.74
+    },
+    {
+      "mode": "hybrid",
+      "id": "q06",
+      "question": "What is the detection range of the TS-999 thermal scanner?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-helios::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-helios::c1"
+      ],
+      "latency_ms": 13.55
+    },
+    {
+      "mode": "hybrid",
+      "id": "q07",
+      "question": "What thermal resolution does the TS-999 offer?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c2",
+        "demo-firmware-421::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3"
+      ],
+      "latency_ms": 12.41
+    },
+    {
+      "mode": "hybrid",
+      "id": "q08",
+      "question": "What is the IP rating of the TS-999?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-quality-q3::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "latency_ms": 13.21
+    },
+    {
+      "mode": "hybrid",
+      "id": "q09",
+      "question": "How long does the TS-999 battery last on a typical inspection?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-quick-start::c3",
+        "demo-ts-999-quick-start::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "latency_ms": 19.29
+    },
+    {
+      "mode": "hybrid",
+      "id": "q10",
+      "question": "How much does the TS-999 scanner weigh?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "latency_ms": 13.34
+    },
+    {
+      "mode": "hybrid",
+      "id": "q11",
+      "question": "What is the operating temperature range of the TS-999?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-helios::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-helios::c1"
+      ],
+      "latency_ms": 12.79
+    },
+    {
+      "mode": "hybrid",
+      "id": "q12",
+      "question": "What is the list price of one TS-999 unit?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-quality-q3::c0",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-quick-start::c0",
+        "demo-quality-q3::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-quality-q3::c0",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "latency_ms": 15.74
+    },
+    {
+      "mode": "hybrid",
+      "id": "q13",
+      "question": "How often should a TS-999 be recalibrated?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-api-guide::c2",
+        "demo-field-checklist::c3",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-field-checklist::c3",
+        "demo-ts-999-datasheet::c1"
+      ],
+      "latency_ms": 14.93
+    },
+    {
+      "mode": "hybrid",
+      "id": "q14",
+      "question": "How quickly must a P1 incident be escalated?",
+      "answerable": true,
+      "category": "incident",
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-vendor-security::c2",
+        "demo-incident-runbook::c3",
+        "demo-incident-runbook::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-vendor-security::c2"
+      ],
+      "latency_ms": 14.19
+    },
+    {
+      "mode": "hybrid",
+      "id": "q15",
+      "question": "What is the escalation target for a P2 incident?",
+      "answerable": true,
+      "category": "incident",
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-warranty::c2",
+        "demo-incident-runbook::c0",
+        "demo-incident-runbook::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-warranty::c2"
+      ],
+      "latency_ms": 17.88
+    },
+    {
+      "mode": "hybrid",
+      "id": "q16",
+      "question": "When is a postmortem due after a P1 or P2 incident?",
+      "answerable": true,
+      "category": "incident",
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c2",
+        "demo-incident-runbook::c1",
+        "demo-warranty::c2",
+        "demo-incident-runbook::c3",
+        "demo-incident-runbook::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-incident-runbook::c2",
+        "demo-incident-runbook::c1"
+      ],
+      "latency_ms": 13.11
+    },
+    {
+      "mode": "hybrid",
+      "id": "q18",
+      "question": "How long are application logs retained?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-field-checklist::c3",
+        "demo-environmental::c2",
+        "demo-api-guide::c3",
+        "demo-incident-runbook::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-field-checklist::c3"
+      ],
+      "latency_ms": 14.92
+    },
+    {
+      "mode": "hybrid",
+      "id": "q19",
+      "question": "How long are signed contracts and invoices retained?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-vendor-security::c3",
+        "demo-api-guide::c3",
+        "demo-environmental::c2",
+        "demo-data-retention::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "latency_ms": 11.44
+    },
+    {
+      "mode": "hybrid",
+      "id": "q20",
+      "question": "How quickly is personal data removed after an account is deleted?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-data-retention::c2",
+        "demo-data-retention::c0",
+        "demo-incident-runbook::c1",
+        "demo-firmware-421::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-data-retention::c2",
+        "demo-data-retention::c0"
+      ],
+      "latency_ms": 15.26
+    },
+    {
+      "mode": "hybrid",
+      "id": "q22",
+      "question": "What is the base URL of the Atlas Telemetry API?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c0",
+        "demo-api-guide::c2",
+        "demo-api-guide::c3",
+        "demo-incident-runbook::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c0",
+        "demo-incident-runbook::c0"
+      ],
+      "latency_ms": 12.55
+    },
+    {
+      "mode": "hybrid",
+      "id": "q23",
+      "question": "How long is an Atlas API access token valid?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c2",
+        "demo-api-guide::c3",
+        "demo-api-guide::c0",
+        "demo-ts-999-quick-start::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c0"
+      ],
+      "latency_ms": 12.51
+    },
+    {
+      "mode": "hybrid",
+      "id": "q24",
+      "question": "What is the telemetry API rate limit per tenant?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c2",
+        "demo-api-guide::c3",
+        "demo-api-guide::c0",
+        "demo-api-guide::c1",
+        "demo-ts-999-datasheet::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c2",
+        "demo-api-guide::c0"
+      ],
+      "latency_ms": 11.21
+    },
+    {
+      "mode": "hybrid",
+      "id": "q26",
+      "question": "How are Atlas webhook payloads signed?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c3",
+        "demo-api-guide::c1",
+        "demo-api-guide::c0",
+        "demo-api-guide::c2",
+        "demo-security-awareness::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c3",
+        "demo-api-guide::c0",
+        "demo-security-awareness::c1"
+      ],
+      "latency_ms": 15.97
+    },
+    {
+      "mode": "hybrid",
+      "id": "q27",
+      "question": "How early must the site survey be completed before installation?",
+      "answerable": true,
+      "category": "deployment",
+      "expected_chunk_ids": [
+        "demo-field-checklist::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-field-checklist::c1",
+        "demo-field-checklist::c2",
+        "demo-vendor-security::c1",
+        "demo-field-checklist::c3",
+        "demo-field-checklist::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-field-checklist::c1",
+        "demo-field-checklist::c2",
+        "demo-field-checklist::c3"
+      ],
+      "latency_ms": 13.49
+    },
+    {
+      "mode": "hybrid",
+      "id": "q28",
+      "question": "At what height should a Sentry Dock be mounted?",
+      "answerable": true,
+      "category": "deployment",
+      "expected_chunk_ids": [
+        "demo-field-checklist::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-field-checklist::c2",
+        "demo-environmental::c0",
+        "demo-warranty::c0",
+        "demo-ts-999-quick-start::c0",
+        "demo-helios::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-field-checklist::c2",
+        "demo-environmental::c0",
+        "demo-warranty::c0"
+      ],
+      "latency_ms": 15.36
+    },
+    {
+      "mode": "hybrid",
+      "id": "q29",
+      "question": "Which security certifications must a Tier 1 supplier provide?",
+      "answerable": true,
+      "category": "security",
+      "expected_chunk_ids": [
+        "demo-vendor-security::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c1",
+        "demo-vendor-security::c3",
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c0",
+        "demo-firmware-421::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c1",
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c0"
+      ],
+      "latency_ms": 13.99
+    },
+    {
+      "mode": "hybrid",
+      "id": "q30",
+      "question": "How quickly must a supplier remediate a critical vulnerability?",
+      "answerable": true,
+      "category": "security",
+      "expected_chunk_ids": [
+        "demo-vendor-security::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c1",
+        "demo-vendor-security::c3",
+        "demo-incident-runbook::c1",
+        "demo-vendor-security::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c2"
+      ],
+      "latency_ms": 13.34
+    },
+    {
+      "mode": "hybrid",
+      "id": "q31",
+      "question": "How quickly must a supplier report a security incident affecting Northwind data?",
+      "answerable": true,
+      "category": "security",
+      "expected_chunk_ids": [
+        "demo-vendor-security::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c1",
+        "demo-incident-runbook::c0",
+        "demo-vendor-security::c0",
+        "demo-vendor-security::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c1",
+        "demo-incident-runbook::c0"
+      ],
+      "latency_ms": 11.48
+    },
+    {
+      "mode": "hybrid",
+      "id": "q32",
+      "question": "How long is the standard TS-999 hardware warranty?",
+      "answerable": true,
+      "category": "support",
+      "expected_chunk_ids": [
+        "demo-warranty::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-warranty::c1",
+        "demo-warranty::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-warranty::c1",
+        "demo-warranty::c0"
+      ],
+      "latency_ms": 14.07
+    },
+    {
+      "mode": "hybrid",
+      "id": "q34",
+      "question": "What is the support response target for a P2 issue?",
+      "answerable": true,
+      "category": "support",
+      "expected_chunk_ids": [
+        "demo-warranty::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-warranty::c2",
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-incident-runbook::c3",
+        "demo-incident-runbook::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-warranty::c2"
+      ],
+      "latency_ms": 14.94
+    },
+    {
+      "mode": "hybrid",
+      "id": "q35",
+      "question": "Which CVE is patched by firmware 4.2.1?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_chunk_ids": [
+        "demo-firmware-421::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c2",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c3",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c3"
+      ],
+      "latency_ms": 16.94
+    },
+    {
+      "mode": "hybrid",
+      "id": "q36",
+      "question": "By how much did firmware 4.2.1 improve the battery runtime estimate?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_chunk_ids": [
+        "demo-firmware-421::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-firmware-421::c2",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c3",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-firmware-421::c2"
+      ],
+      "latency_ms": 14.32
+    },
+    {
+      "mode": "hybrid",
+      "id": "q37",
+      "question": "What is the rollback window after installing firmware 4.2.1?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_chunk_ids": [
+        "demo-firmware-421::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-firmware-421::c3",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c2",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-firmware-421::c3",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "latency_ms": 15.61
+    },
+    {
+      "mode": "hybrid",
+      "id": "q38",
+      "question": "How many TS-999 units were manufactured in Q3 2026 and what was the defect rate?",
+      "answerable": true,
+      "category": "quality",
+      "expected_chunk_ids": [
+        "demo-quality-q3::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-quality-q3::c1",
+        "demo-quality-q3::c0",
+        "demo-quality-q3::c2",
+        "demo-ts-999-datasheet::c3",
+        "demo-firmware-421::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-quality-q3::c1",
+        "demo-quality-q3::c0",
+        "demo-firmware-421::c0"
+      ],
+      "latency_ms": 15.94
+    },
+    {
+      "mode": "hybrid",
+      "id": "q39",
+      "question": "What outcomes did Helios Solar Farm measure after deploying Northwind scanners?",
+      "answerable": true,
+      "category": "case-study",
+      "expected_chunk_ids": [
+        "demo-helios::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-helios::c2",
+        "demo-helios::c0",
+        "demo-helios::c1",
+        "demo-helios::c3",
+        "demo-company-overview::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-helios::c2",
+        "demo-helios::c0"
+      ],
+      "latency_ms": 11.7
+    },
+    {
+      "mode": "hybrid",
+      "id": "q40",
+      "question": "How many TS-999 scanners did Helios Solar Farm install?",
+      "answerable": true,
+      "category": "case-study",
+      "expected_chunk_ids": [
+        "demo-helios::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-helios::c1",
+        "demo-helios::c0",
+        "demo-helios::c3",
+        "demo-helios::c2",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-helios::c1",
+        "demo-helios::c0",
+        "demo-helios::c3"
+      ],
+      "latency_ms": 13.91
+    },
+    {
+      "mode": "hybrid",
+      "id": "q41",
+      "question": "Within what time must employees report suspected phishing?",
+      "answerable": true,
+      "category": "security-awareness",
+      "expected_chunk_ids": [
+        "demo-security-awareness::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-security-awareness::c1",
+        "demo-vendor-security::c1",
+        "demo-vendor-security::c2",
+        "demo-security-awareness::c2",
+        "demo-incident-runbook::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-security-awareness::c1"
+      ],
+      "latency_ms": 14.77
+    },
+    {
+      "mode": "hybrid",
+      "id": "q42",
+      "question": "What does an amber status LED mean on the TS-999?",
+      "answerable": true,
+      "category": "pdf",
+      "expected_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c0",
+        "demo-api-guide::c1",
+        "demo-firmware-421::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ],
+      "latency_ms": 12.29
+    },
+    {
+      "mode": "hybrid",
+      "id": "q43",
+      "question": "What is included in the TS-999 shipping box?",
+      "answerable": true,
+      "category": "pdf",
+      "expected_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c2"
+      ],
+      "latency_ms": 11.8
+    },
+    {
+      "mode": "hybrid",
+      "id": "q44",
+      "question": "Is the TS-999 compliant with the EU RoHS directive?",
+      "answerable": true,
+      "category": "environmental",
+      "expected_chunk_ids": [
+        "demo-environmental::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-environmental::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c1",
+        "demo-data-retention::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-environmental::c1"
+      ],
+      "latency_ms": 12.04
+    },
+    {
+      "mode": "hybrid",
+      "id": "q45",
+      "question": "Who won the 2026 FIFA World Cup?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-quality-q3::c0",
+        "demo-quality-q3::c2",
+        "demo-quality-q3::c1",
+        "demo-security-awareness::c0",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 9.81
+    },
+    {
+      "mode": "hybrid",
+      "id": "q46",
+      "question": "What is the annual salary of the Northwind chief financial officer?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-company-overview::c2",
+        "demo-quality-q3::c1",
+        "demo-warranty::c1"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 10.47
+    },
+    {
+      "mode": "hybrid",
+      "id": "q47",
+      "question": "How many days of parental leave do Northwind employees receive?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-warranty::c2",
+        "demo-vendor-security::c2",
+        "demo-warranty::c1",
+        "demo-vendor-security::c1",
+        "demo-security-awareness::c2"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 9.91
+    },
+    {
+      "mode": "hybrid",
+      "id": "q48",
+      "question": "What is the maximum wind speed the TS-999 enclosure can withstand?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-environmental::c1"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 11.02
+    },
+    {
+      "mode": "hybrid",
+      "id": "q49",
+      "question": "What is the street address of the Northwind Austin office?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-data-retention::c2",
+        "demo-company-overview::c2",
+        "demo-company-overview::c0"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 10.14
+    },
+    {
+      "mode": "hybrid",
+      "id": "q50",
+      "question": "What is the annual subscription price of Atlas Fleet Controller?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c2",
+        "demo-ts-999-quick-start::c2",
+        "demo-incident-runbook::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-api-guide::c0"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 10.03
+    },
+    {
+      "mode": "hybrid",
+      "id": "q51",
+      "question": "How many patents does Northwind Robotics hold?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c0",
+        "demo-company-overview::c1",
+        "demo-company-overview::c2",
+        "demo-company-overview::c3",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 9.8
+    },
+    {
+      "mode": "hybrid",
+      "id": "q52",
+      "question": "What are the physical dimensions of the Sentry Dock enclosure?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-environmental::c0",
+        "demo-field-checklist::c2",
+        "demo-warranty::c0",
+        "demo-ts-999-quick-start::c0",
+        "demo-helios::c1"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 10.39
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q01",
+      "question": "In what year was Northwind Robotics founded?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c2",
+        "demo-warranty::c0",
+        "demo-company-overview::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c2"
+      ],
+      "latency_ms": 146.49
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q02",
+      "question": "Where is Northwind Robotics headquartered?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-company-overview::c0",
+        "demo-company-overview::c2",
+        "demo-data-retention::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-company-overview::c0"
+      ],
+      "latency_ms": 138.47
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q03",
+      "question": "How many people does Northwind Robotics employ?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-company-overview::c0",
+        "demo-company-overview::c2",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-company-overview::c0"
+      ],
+      "latency_ms": 114.29
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q04",
+      "question": "Who is the chief executive officer of Northwind Robotics?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-data-retention::c2",
+        "demo-company-overview::c0",
+        "demo-company-overview::c3",
+        "demo-company-overview::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-data-retention::c2",
+        "demo-company-overview::c0"
+      ],
+      "latency_ms": 119.5
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q05",
+      "question": "Which three products make up the Northwind product line?",
+      "answerable": true,
+      "category": "company",
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c2",
+        "demo-company-overview::c3",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-company-overview::c1"
+      ],
+      "latency_ms": 161.32
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q06",
+      "question": "What is the detection range of the TS-999 thermal scanner?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-quick-start::c3",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-quick-start::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-quick-start::c2"
+      ],
+      "latency_ms": 168.92
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q07",
+      "question": "What thermal resolution does the TS-999 offer?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-quick-start::c3",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-quick-start::c3",
+        "demo-ts-999-datasheet::c3"
+      ],
+      "latency_ms": 156.2
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q08",
+      "question": "What is the IP rating of the TS-999?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c3",
+        "demo-environmental::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "latency_ms": 155.96
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q09",
+      "question": "How long does the TS-999 battery last on a typical inspection?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-quick-start::c3",
+        "demo-ts-999-quick-start::c2",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "latency_ms": 168.57
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q10",
+      "question": "How much does the TS-999 scanner weigh?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-quick-start::c3",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c3"
+      ],
+      "latency_ms": 150.81
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q11",
+      "question": "What is the operating temperature range of the TS-999?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-helios::c1",
+        "demo-ts-999-quick-start::c3",
+        "demo-environmental::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c1",
+        "demo-helios::c1"
+      ],
+      "latency_ms": 161.47
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q12",
+      "question": "What is the list price of one TS-999 unit?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-quality-q3::c1",
+        "demo-quality-q3::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-quality-q3::c1",
+        "demo-quality-q3::c0"
+      ],
+      "latency_ms": 164.25
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q13",
+      "question": "How often should a TS-999 be recalibrated?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-quick-start::c0",
+        "demo-environmental::c1",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-datasheet::c3",
+        "demo-ts-999-quick-start::c0",
+        "demo-environmental::c1"
+      ],
+      "latency_ms": 163.47
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q14",
+      "question": "How quickly must a P1 incident be escalated?",
+      "answerable": true,
+      "category": "incident",
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-vendor-security::c2",
+        "demo-warranty::c2",
+        "demo-incident-runbook::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-vendor-security::c2"
+      ],
+      "latency_ms": 157.91
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q15",
+      "question": "What is the escalation target for a P2 incident?",
+      "answerable": true,
+      "category": "incident",
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-warranty::c2",
+        "demo-security-awareness::c2",
+        "demo-warranty::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-warranty::c2"
+      ],
+      "latency_ms": 146.97
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q16",
+      "question": "When is a postmortem due after a P1 or P2 incident?",
+      "answerable": true,
+      "category": "incident",
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-incident-runbook::c2",
+        "demo-incident-runbook::c1",
+        "demo-warranty::c1",
+        "demo-warranty::c2",
+        "demo-api-guide::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-incident-runbook::c2",
+        "demo-incident-runbook::c1",
+        "demo-warranty::c1"
+      ],
+      "latency_ms": 163.8
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q18",
+      "question": "How long are application logs retained?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-vendor-security::c2",
+        "demo-data-retention::c2",
+        "demo-vendor-security::c1",
+        "demo-incident-runbook::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "latency_ms": 109.78
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q19",
+      "question": "How long are signed contracts and invoices retained?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c1",
+        "demo-security-awareness::c2",
+        "demo-vendor-security::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "latency_ms": 110.05
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q20",
+      "question": "How quickly is personal data removed after an account is deleted?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-data-retention::c2",
+        "demo-vendor-security::c2",
+        "demo-incident-runbook::c1",
+        "demo-ts-999-quick-start::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-data-retention::c1",
+        "demo-data-retention::c2"
+      ],
+      "latency_ms": 161.36
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q22",
+      "question": "What is the base URL of the Atlas Telemetry API?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c3",
+        "demo-api-guide::c2",
+        "demo-api-guide::c0",
+        "demo-incident-runbook::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c0",
+        "demo-incident-runbook::c0"
+      ],
+      "latency_ms": 155.79
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q23",
+      "question": "How long is an Atlas API access token valid?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c3",
+        "demo-api-guide::c2",
+        "demo-api-guide::c0",
+        "demo-field-checklist::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c1",
+        "demo-api-guide::c0"
+      ],
+      "latency_ms": 146.24
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q24",
+      "question": "What is the telemetry API rate limit per tenant?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c2",
+        "demo-api-guide::c3",
+        "demo-api-guide::c0",
+        "demo-api-guide::c1",
+        "demo-data-retention::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c2",
+        "demo-api-guide::c0"
+      ],
+      "latency_ms": 139.73
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q26",
+      "question": "How are Atlas webhook payloads signed?",
+      "answerable": true,
+      "category": "api",
+      "expected_chunk_ids": [
+        "demo-api-guide::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-api-guide::c3",
+        "demo-api-guide::c1",
+        "demo-ts-999-quick-start::c2",
+        "demo-api-guide::c0",
+        "demo-api-guide::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-api-guide::c3",
+        "demo-ts-999-quick-start::c2",
+        "demo-api-guide::c0"
+      ],
+      "latency_ms": 161.11
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q27",
+      "question": "How early must the site survey be completed before installation?",
+      "answerable": true,
+      "category": "deployment",
+      "expected_chunk_ids": [
+        "demo-field-checklist::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-field-checklist::c1",
+        "demo-vendor-security::c2",
+        "demo-firmware-421::c3",
+        "demo-vendor-security::c1",
+        "demo-field-checklist::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-field-checklist::c1",
+        "demo-field-checklist::c0"
+      ],
+      "latency_ms": 148.35
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q28",
+      "question": "At what height should a Sentry Dock be mounted?",
+      "answerable": true,
+      "category": "deployment",
+      "expected_chunk_ids": [
+        "demo-field-checklist::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-field-checklist::c2",
+        "demo-ts-999-quick-start::c0",
+        "demo-warranty::c0",
+        "demo-company-overview::c1",
+        "demo-environmental::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-field-checklist::c2",
+        "demo-ts-999-quick-start::c0",
+        "demo-warranty::c0"
+      ],
+      "latency_ms": 147.93
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q29",
+      "question": "Which security certifications must a Tier 1 supplier provide?",
+      "answerable": true,
+      "category": "security",
+      "expected_chunk_ids": [
+        "demo-vendor-security::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c1",
+        "demo-vendor-security::c3",
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c0",
+        "demo-environmental::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c1",
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c0"
+      ],
+      "latency_ms": 104.26
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q30",
+      "question": "How quickly must a supplier remediate a critical vulnerability?",
+      "answerable": true,
+      "category": "security",
+      "expected_chunk_ids": [
+        "demo-vendor-security::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c1",
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-incident-runbook::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c2"
+      ],
+      "latency_ms": 158.4
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q31",
+      "question": "How quickly must a supplier report a security incident affecting Northwind data?",
+      "answerable": true,
+      "category": "security",
+      "expected_chunk_ids": [
+        "demo-vendor-security::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c1",
+        "demo-data-retention::c2",
+        "demo-security-awareness::c1",
+        "demo-vendor-security::c3"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-vendor-security::c2",
+        "demo-vendor-security::c1",
+        "demo-data-retention::c2"
+      ],
+      "latency_ms": 158.99
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q32",
+      "question": "How long is the standard TS-999 hardware warranty?",
+      "answerable": true,
+      "category": "support",
+      "expected_chunk_ids": [
+        "demo-warranty::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-warranty::c1",
+        "demo-ts-999-datasheet::c3",
+        "demo-warranty::c0",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-quick-start::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-warranty::c1",
+        "demo-warranty::c0"
+      ],
+      "latency_ms": 153.57
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q34",
+      "question": "What is the support response target for a P2 issue?",
+      "answerable": true,
+      "category": "support",
+      "expected_chunk_ids": [
+        "demo-warranty::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-warranty::c2",
+        "demo-incident-runbook::c1",
+        "demo-incident-runbook::c2",
+        "demo-warranty::c1",
+        "demo-incident-runbook::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-warranty::c2"
+      ],
+      "latency_ms": 158.82
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q35",
+      "question": "Which CVE is patched by firmware 4.2.1?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_chunk_ids": [
+        "demo-firmware-421::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c2",
+        "demo-firmware-421::c3",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c3"
+      ],
+      "latency_ms": 152.1
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q36",
+      "question": "By how much did firmware 4.2.1 improve the battery runtime estimate?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_chunk_ids": [
+        "demo-firmware-421::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-firmware-421::c2",
+        "demo-firmware-421::c3",
+        "demo-firmware-421::c0",
+        "demo-firmware-421::c1",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-firmware-421::c2"
+      ],
+      "latency_ms": 173.25
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q37",
+      "question": "What is the rollback window after installing firmware 4.2.1?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_chunk_ids": [
+        "demo-firmware-421::c3"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-firmware-421::c3",
+        "demo-field-checklist::c2",
+        "demo-ts-999-quick-start::c1",
+        "demo-firmware-421::c1",
+        "demo-firmware-421::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-firmware-421::c3",
+        "demo-field-checklist::c2",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "latency_ms": 159.01
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q38",
+      "question": "How many TS-999 units were manufactured in Q3 2026 and what was the defect rate?",
+      "answerable": true,
+      "category": "quality",
+      "expected_chunk_ids": [
+        "demo-quality-q3::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-quality-q3::c1",
+        "demo-quality-q3::c0",
+        "demo-quality-q3::c2",
+        "demo-helios::c1",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-quality-q3::c1",
+        "demo-quality-q3::c0",
+        "demo-ts-999-quick-start::c1"
+      ],
+      "latency_ms": 170.49
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q39",
+      "question": "What outcomes did Helios Solar Farm measure after deploying Northwind scanners?",
+      "answerable": true,
+      "category": "case-study",
+      "expected_chunk_ids": [
+        "demo-helios::c2"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-helios::c2",
+        "demo-helios::c1",
+        "demo-helios::c3",
+        "demo-helios::c0",
+        "demo-company-overview::c0"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-helios::c2",
+        "demo-helios::c0"
+      ],
+      "latency_ms": 121.84
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q40",
+      "question": "How many TS-999 scanners did Helios Solar Farm install?",
+      "answerable": true,
+      "category": "case-study",
+      "expected_chunk_ids": [
+        "demo-helios::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-helios::c1",
+        "demo-helios::c3",
+        "demo-ts-999-datasheet::c0",
+        "demo-helios::c2",
+        "demo-ts-999-datasheet::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-helios::c1",
+        "demo-helios::c3",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "latency_ms": 164.69
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q41",
+      "question": "Within what time must employees report suspected phishing?",
+      "answerable": true,
+      "category": "security-awareness",
+      "expected_chunk_ids": [
+        "demo-security-awareness::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-security-awareness::c1",
+        "demo-vendor-security::c2",
+        "demo-incident-runbook::c1",
+        "demo-security-awareness::c2",
+        "demo-incident-runbook::c2"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-security-awareness::c1"
+      ],
+      "latency_ms": 199.38
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q42",
+      "question": "What does an amber status LED mean on the TS-999?",
+      "answerable": true,
+      "category": "pdf",
+      "expected_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c2",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c1",
+        "demo-environmental::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ],
+      "latency_ms": 161.27
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q43",
+      "question": "What is included in the TS-999 shipping box?",
+      "answerable": true,
+      "category": "pdf",
+      "expected_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-environmental::c1",
+        "demo-ts-999-quick-start::c1",
+        "demo-ts-999-datasheet::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-ts-999-quick-start::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-environmental::c1"
+      ],
+      "latency_ms": 152.52
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q44",
+      "question": "Is the TS-999 compliant with the EU RoHS directive?",
+      "answerable": true,
+      "category": "environmental",
+      "expected_chunk_ids": [
+        "demo-environmental::c1"
+      ],
+      "retrieved_chunk_ids": [
+        "demo-environmental::c1",
+        "demo-ts-999-datasheet::c3",
+        "demo-environmental::c0",
+        "demo-ts-999-datasheet::c0",
+        "demo-ts-999-datasheet::c1"
+      ],
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "abstained": false,
+      "answer_kind": "extractive",
+      "citation_chunk_ids": [
+        "demo-environmental::c1"
+      ],
+      "latency_ms": 149.82
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q45",
+      "question": "Who won the 2026 FIFA World Cup?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-quick-start::c1",
+        "demo-security-awareness::c0",
+        "demo-security-awareness::c2",
+        "demo-quality-q3::c1",
+        "demo-firmware-421::c0"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 142.43
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q46",
+      "question": "What is the annual salary of the Northwind chief financial officer?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c2",
+        "demo-security-awareness::c0",
+        "demo-environmental::c2",
+        "demo-data-retention::c2"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 109.54
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q47",
+      "question": "How many days of parental leave do Northwind employees receive?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-warranty::c1",
+        "demo-vendor-security::c2",
+        "demo-warranty::c2",
+        "demo-vendor-security::c1",
+        "demo-environmental::c2"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 137.11
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q48",
+      "question": "What is the maximum wind speed the TS-999 enclosure can withstand?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-ts-999-datasheet::c1",
+        "demo-ts-999-datasheet::c2",
+        "demo-environmental::c1",
+        "demo-ts-999-quick-start::c3",
+        "demo-ts-999-datasheet::c0"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 147.31
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q49",
+      "question": "What is the street address of the Northwind Austin office?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c3",
+        "demo-data-retention::c2",
+        "demo-company-overview::c0",
+        "demo-environmental::c2"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 107.96
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q50",
+      "question": "What is the annual subscription price of Atlas Fleet Controller?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c2",
+        "demo-company-overview::c1",
+        "demo-field-checklist::c1",
+        "demo-incident-runbook::c0",
+        "demo-helios::c1"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 136.06
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q51",
+      "question": "How many patents does Northwind Robotics hold?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-company-overview::c1",
+        "demo-company-overview::c0",
+        "demo-company-overview::c2",
+        "demo-company-overview::c3",
+        "demo-environmental::c0"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 144.54
+    },
+    {
+      "mode": "hybrid_rerank",
+      "id": "q52",
+      "question": "What are the physical dimensions of the Sentry Dock enclosure?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        "demo-field-checklist::c2",
+        "demo-company-overview::c1",
+        "demo-ts-999-quick-start::c0",
+        "demo-environmental::c0",
+        "demo-warranty::c0"
+      ],
+      "recall_at_5": null,
+      "mrr": null,
+      "abstained": true,
+      "answer_kind": "abstention",
+      "citation_chunk_ids": [],
+      "latency_ms": 149.65
+    }
+  ],
+  "notes": [
+    "Corpus: 14 synthetic documents written for this portfolio demo. No employer or customer data.",
+    "Retrieval metrics use the 40 answerable questions with human-readable expected chunk IDs.",
+    "Abstention metrics use the 8 deliberately unanswerable questions.",
+    "Answers in this run use the extractive verifier-only fallback, not a cloud LLM.",
+    "Latency is wall-clock on the machine that ran the script; it is not a hosted-service SLA.",
+    "Results are reproducible on the same corpus and dependency versions. They are not a benchmark on external documents."
+  ],
+  "best_mode": "hybrid_rerank"
+}

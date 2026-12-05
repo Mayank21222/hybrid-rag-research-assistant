@@ -1,0 +1,683 @@
+{
+  "name": "Northwind Robotics synthetic demo corpus — golden retrieval set",
+  "description": "48 questions over 14 synthetic public documents. 40 answerable questions have expected chunk IDs; 8 deliberately unanswerable questions test abstention. No employer or customer data is used.",
+  "corpus_type": "synthetic",
+  "chunk_size": 900,
+  "chunk_overlap": 150,
+  "created_for": "Hybrid RAG Research Assistant portfolio demo",
+  "questions": [
+    {
+      "id": "q01",
+      "question": "In what year was Northwind Robotics founded?",
+      "answerable": true,
+      "category": "company",
+      "expected_documents": [
+        "company-overview.md"
+      ],
+      "expected_phrases": [
+        "founded in 2018"
+      ],
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ]
+    },
+    {
+      "id": "q02",
+      "question": "Where is Northwind Robotics headquartered?",
+      "answerable": true,
+      "category": "company",
+      "expected_documents": [
+        "company-overview.md"
+      ],
+      "expected_phrases": [
+        "4410 North Harbor Drive"
+      ],
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ]
+    },
+    {
+      "id": "q03",
+      "question": "How many people does Northwind Robotics employ?",
+      "answerable": true,
+      "category": "company",
+      "expected_documents": [
+        "company-overview.md"
+      ],
+      "expected_phrases": [
+        "employs 240 people"
+      ],
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ]
+    },
+    {
+      "id": "q04",
+      "question": "Who is the chief executive officer of Northwind Robotics?",
+      "answerable": true,
+      "category": "company",
+      "expected_documents": [
+        "company-overview.md"
+      ],
+      "expected_phrases": [
+        "Dr. Elena Vasquez is the co-founder and chief executive officer"
+      ],
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ]
+    },
+    {
+      "id": "q05",
+      "question": "Which three products make up the Northwind product line?",
+      "answerable": true,
+      "category": "company",
+      "expected_documents": [
+        "company-overview.md"
+      ],
+      "expected_phrases": [
+        "Atlas Fleet Controller schedules"
+      ],
+      "expected_chunk_ids": [
+        "demo-company-overview::c1"
+      ]
+    },
+    {
+      "id": "q06",
+      "question": "What is the detection range of the TS-999 thermal scanner?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_documents": [
+        "ts-999-datasheet.md"
+      ],
+      "expected_phrases": [
+        "detection range of 42 metres"
+      ],
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c1"
+      ]
+    },
+    {
+      "id": "q07",
+      "question": "What thermal resolution does the TS-999 offer?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_documents": [
+        "ts-999-datasheet.md"
+      ],
+      "expected_phrases": [
+        "thermal resolution of 640 x 480 pixels"
+      ],
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c1"
+      ]
+    },
+    {
+      "id": "q08",
+      "question": "What is the IP rating of the TS-999?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_documents": [
+        "ts-999-datasheet.md"
+      ],
+      "expected_phrases": [
+        "ingress protection rating is IP67"
+      ],
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ]
+    },
+    {
+      "id": "q09",
+      "question": "How long does the TS-999 battery last on a typical inspection?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_documents": [
+        "ts-999-datasheet.md"
+      ],
+      "expected_phrases": [
+        "18 hours of typical inspection use"
+      ],
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ]
+    },
+    {
+      "id": "q10",
+      "question": "How much does the TS-999 scanner weigh?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_documents": [
+        "ts-999-datasheet.md"
+      ],
+      "expected_phrases": [
+        "weighs 2.4 kilograms"
+      ],
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ]
+    },
+    {
+      "id": "q11",
+      "question": "What is the operating temperature range of the TS-999?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_documents": [
+        "ts-999-datasheet.md"
+      ],
+      "expected_phrases": [
+        "operating temperature range is -20 to 55 degrees Celsius"
+      ],
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c2"
+      ]
+    },
+    {
+      "id": "q12",
+      "question": "What is the list price of one TS-999 unit?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_documents": [
+        "ts-999-datasheet.md"
+      ],
+      "expected_phrases": [
+        "list price is 18,400 US dollars"
+      ],
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c3"
+      ]
+    },
+    {
+      "id": "q13",
+      "question": "How often should a TS-999 be recalibrated?",
+      "answerable": true,
+      "category": "datasheet",
+      "expected_documents": [
+        "ts-999-datasheet.md"
+      ],
+      "expected_phrases": [
+        "recalibration every 90 days"
+      ],
+      "expected_chunk_ids": [
+        "demo-ts-999-datasheet::c3"
+      ]
+    },
+    {
+      "id": "q14",
+      "question": "How quickly must a P1 incident be escalated?",
+      "answerable": true,
+      "category": "incident",
+      "expected_documents": [
+        "incident-response-runbook.md"
+      ],
+      "expected_phrases": [
+        "escalated to the on-call incident commander within 15 minutes"
+      ],
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c1"
+      ]
+    },
+    {
+      "id": "q15",
+      "question": "What is the escalation target for a P2 incident?",
+      "answerable": true,
+      "category": "incident",
+      "expected_documents": [
+        "incident-response-runbook.md"
+      ],
+      "expected_phrases": [
+        "must be escalated within 60 minutes"
+      ],
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c1"
+      ]
+    },
+    {
+      "id": "q16",
+      "question": "When is a postmortem due after a P1 or P2 incident?",
+      "answerable": true,
+      "category": "incident",
+      "expected_documents": [
+        "incident-response-runbook.md"
+      ],
+      "expected_phrases": [
+        "within 5 business days of resolution"
+      ],
+      "expected_chunk_ids": [
+        "demo-incident-runbook::c2"
+      ]
+    },
+    {
+      "id": "q18",
+      "question": "How long are application logs retained?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_documents": [
+        "data-retention-privacy.md"
+      ],
+      "expected_phrases": [
+        "Application logs are retained for 24 months"
+      ],
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ]
+    },
+    {
+      "id": "q19",
+      "question": "How long are signed contracts and invoices retained?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_documents": [
+        "data-retention-privacy.md"
+      ],
+      "expected_phrases": [
+        "retained for 7 years"
+      ],
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ]
+    },
+    {
+      "id": "q20",
+      "question": "How quickly is personal data removed after an account is deleted?",
+      "answerable": true,
+      "category": "privacy",
+      "expected_documents": [
+        "data-retention-privacy.md"
+      ],
+      "expected_phrases": [
+        "within 30 days"
+      ],
+      "expected_chunk_ids": [
+        "demo-data-retention::c1"
+      ]
+    },
+    {
+      "id": "q22",
+      "question": "What is the base URL of the Atlas Telemetry API?",
+      "answerable": true,
+      "category": "api",
+      "expected_documents": [
+        "api-integration-guide.md"
+      ],
+      "expected_phrases": [
+        "https://api.northwind-robotics.example/v2"
+      ],
+      "expected_chunk_ids": [
+        "demo-api-guide::c1"
+      ]
+    },
+    {
+      "id": "q23",
+      "question": "How long is an Atlas API access token valid?",
+      "answerable": true,
+      "category": "api",
+      "expected_documents": [
+        "api-integration-guide.md"
+      ],
+      "expected_phrases": [
+        "access token is valid for 3600 seconds"
+      ],
+      "expected_chunk_ids": [
+        "demo-api-guide::c1"
+      ]
+    },
+    {
+      "id": "q24",
+      "question": "What is the telemetry API rate limit per tenant?",
+      "answerable": true,
+      "category": "api",
+      "expected_documents": [
+        "api-integration-guide.md"
+      ],
+      "expected_phrases": [
+        "600 requests per minute per tenant"
+      ],
+      "expected_chunk_ids": [
+        "demo-api-guide::c2"
+      ]
+    },
+    {
+      "id": "q26",
+      "question": "How are Atlas webhook payloads signed?",
+      "answerable": true,
+      "category": "api",
+      "expected_documents": [
+        "api-integration-guide.md"
+      ],
+      "expected_phrases": [
+        "signed with HMAC-SHA256"
+      ],
+      "expected_chunk_ids": [
+        "demo-api-guide::c3"
+      ]
+    },
+    {
+      "id": "q27",
+      "question": "How early must the site survey be completed before installation?",
+      "answerable": true,
+      "category": "deployment",
+      "expected_documents": [
+        "field-deployment-checklist.md"
+      ],
+      "expected_phrases": [
+        "at least 48 hours before installation"
+      ],
+      "expected_chunk_ids": [
+        "demo-field-checklist::c1"
+      ]
+    },
+    {
+      "id": "q28",
+      "question": "At what height should a Sentry Dock be mounted?",
+      "answerable": true,
+      "category": "deployment",
+      "expected_documents": [
+        "field-deployment-checklist.md"
+      ],
+      "expected_phrases": [
+        "height of 3.5 metres"
+      ],
+      "expected_chunk_ids": [
+        "demo-field-checklist::c2"
+      ]
+    },
+    {
+      "id": "q29",
+      "question": "Which security certifications must a Tier 1 supplier provide?",
+      "answerable": true,
+      "category": "security",
+      "expected_documents": [
+        "vendor-security-memo.md"
+      ],
+      "expected_phrases": [
+        "SOC 2 Type II report and ISO 27001 certification"
+      ],
+      "expected_chunk_ids": [
+        "demo-vendor-security::c1"
+      ]
+    },
+    {
+      "id": "q30",
+      "question": "How quickly must a supplier remediate a critical vulnerability?",
+      "answerable": true,
+      "category": "security",
+      "expected_documents": [
+        "vendor-security-memo.md"
+      ],
+      "expected_phrases": [
+        "Critical vulnerabilities must be remediated within 14 days"
+      ],
+      "expected_chunk_ids": [
+        "demo-vendor-security::c2"
+      ]
+    },
+    {
+      "id": "q31",
+      "question": "How quickly must a supplier report a security incident affecting Northwind data?",
+      "answerable": true,
+      "category": "security",
+      "expected_documents": [
+        "vendor-security-memo.md"
+      ],
+      "expected_phrases": [
+        "must be reported within 24 hours"
+      ],
+      "expected_chunk_ids": [
+        "demo-vendor-security::c2"
+      ]
+    },
+    {
+      "id": "q32",
+      "question": "How long is the standard TS-999 hardware warranty?",
+      "answerable": true,
+      "category": "support",
+      "expected_documents": [
+        "warranty-support.md"
+      ],
+      "expected_phrases": [
+        "standard hardware warranty is 24 months"
+      ],
+      "expected_chunk_ids": [
+        "demo-warranty::c1"
+      ]
+    },
+    {
+      "id": "q34",
+      "question": "What is the support response target for a P2 issue?",
+      "answerable": true,
+      "category": "support",
+      "expected_documents": [
+        "warranty-support.md"
+      ],
+      "expected_phrases": [
+        "four-hour response target"
+      ],
+      "expected_chunk_ids": [
+        "demo-warranty::c2"
+      ]
+    },
+    {
+      "id": "q35",
+      "question": "Which CVE is patched by firmware 4.2.1?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_documents": [
+        "firmware-release-notes.md"
+      ],
+      "expected_phrases": [
+        "patches CVE-2026-1187"
+      ],
+      "expected_chunk_ids": [
+        "demo-firmware-421::c1"
+      ]
+    },
+    {
+      "id": "q36",
+      "question": "By how much did firmware 4.2.1 improve the battery runtime estimate?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_documents": [
+        "firmware-release-notes.md"
+      ],
+      "expected_phrases": [
+        "battery runtime estimate improved by 7 percent"
+      ],
+      "expected_chunk_ids": [
+        "demo-firmware-421::c2"
+      ]
+    },
+    {
+      "id": "q37",
+      "question": "What is the rollback window after installing firmware 4.2.1?",
+      "answerable": true,
+      "category": "firmware",
+      "expected_documents": [
+        "firmware-release-notes.md"
+      ],
+      "expected_phrases": [
+        "rollback window is 72 hours"
+      ],
+      "expected_chunk_ids": [
+        "demo-firmware-421::c3"
+      ]
+    },
+    {
+      "id": "q38",
+      "question": "How many TS-999 units were manufactured in Q3 2026 and what was the defect rate?",
+      "answerable": true,
+      "category": "quality",
+      "expected_documents": [
+        "manufacturing-quality-report.md"
+      ],
+      "expected_phrases": [
+        "manufactured 12,480 TS-999 units",
+        "defect rate was 0.42 percent"
+      ],
+      "expected_chunk_ids": [
+        "demo-quality-q3::c1"
+      ]
+    },
+    {
+      "id": "q39",
+      "question": "What outcomes did Helios Solar Farm measure after deploying Northwind scanners?",
+      "answerable": true,
+      "category": "case-study",
+      "expected_documents": [
+        "helios-case-study.md"
+      ],
+      "expected_phrases": [
+        "37 percent reduction in inspection time"
+      ],
+      "expected_chunk_ids": [
+        "demo-helios::c2"
+      ]
+    },
+    {
+      "id": "q40",
+      "question": "How many TS-999 scanners did Helios Solar Farm install?",
+      "answerable": true,
+      "category": "case-study",
+      "expected_documents": [
+        "helios-case-study.md"
+      ],
+      "expected_phrases": [
+        "installed 128 TS-999 scanners"
+      ],
+      "expected_chunk_ids": [
+        "demo-helios::c1"
+      ]
+    },
+    {
+      "id": "q41",
+      "question": "Within what time must employees report suspected phishing?",
+      "answerable": true,
+      "category": "security-awareness",
+      "expected_documents": [
+        "security-awareness-note.md"
+      ],
+      "expected_phrases": [
+        "within 1 hour of discovery"
+      ],
+      "expected_chunk_ids": [
+        "demo-security-awareness::c1"
+      ]
+    },
+    {
+      "id": "q42",
+      "question": "What does an amber status LED mean on the TS-999?",
+      "answerable": true,
+      "category": "pdf",
+      "expected_documents": [
+        "ts-999-quick-start.pdf"
+      ],
+      "expected_phrases": [
+        "amber LED means the device is charging or warming up"
+      ],
+      "expected_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ]
+    },
+    {
+      "id": "q43",
+      "question": "What is included in the TS-999 shipping box?",
+      "answerable": true,
+      "category": "pdf",
+      "expected_documents": [
+        "ts-999-quick-start.pdf"
+      ],
+      "expected_phrases": [
+        "two rechargeable battery packs"
+      ],
+      "expected_chunk_ids": [
+        "demo-ts-999-quick-start::c0"
+      ]
+    },
+    {
+      "id": "q44",
+      "question": "Is the TS-999 compliant with the EU RoHS directive?",
+      "answerable": true,
+      "category": "environmental",
+      "expected_documents": [
+        "environmental-compliance.md"
+      ],
+      "expected_phrases": [
+        "compliant with the EU Restriction of Hazardous Substances directive"
+      ],
+      "expected_chunk_ids": [
+        "demo-environmental::c1"
+      ]
+    },
+    {
+      "id": "q45",
+      "question": "Who won the 2026 FIFA World Cup?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_documents": [],
+      "expected_phrases": [],
+      "expected_chunk_ids": []
+    },
+    {
+      "id": "q46",
+      "question": "What is the annual salary of the Northwind chief financial officer?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_documents": [],
+      "expected_phrases": [],
+      "expected_chunk_ids": []
+    },
+    {
+      "id": "q47",
+      "question": "How many days of parental leave do Northwind employees receive?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_documents": [],
+      "expected_phrases": [],
+      "expected_chunk_ids": []
+    },
+    {
+      "id": "q48",
+      "question": "What is the maximum wind speed the TS-999 enclosure can withstand?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_documents": [],
+      "expected_phrases": [],
+      "expected_chunk_ids": []
+    },
+    {
+      "id": "q49",
+      "question": "What is the street address of the Northwind Austin office?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_documents": [],
+      "expected_phrases": [],
+      "expected_chunk_ids": []
+    },
+    {
+      "id": "q50",
+      "question": "What is the annual subscription price of Atlas Fleet Controller?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_documents": [],
+      "expected_phrases": [],
+      "expected_chunk_ids": []
+    },
+    {
+      "id": "q51",
+      "question": "How many patents does Northwind Robotics hold?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_documents": [],
+      "expected_phrases": [],
+      "expected_chunk_ids": []
+    },
+    {
+      "id": "q52",
+      "question": "What are the physical dimensions of the Sentry Dock enclosure?",
+      "answerable": false,
+      "category": "unanswerable",
+      "expected_documents": [],
+      "expected_phrases": [],
+      "expected_chunk_ids": []
+    }
+  ]
+}

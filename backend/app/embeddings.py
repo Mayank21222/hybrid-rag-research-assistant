@@ -1,0 +1,212 @@
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+import threading
+from typing import Iterable
+
+import numpy as np
+
+from .config import Settings
+from .text_utils import normalise_whitespace, tokenize
+
+
+class EmbeddingError(RuntimeError):
+    pass
+
+
+class Embedder:
+    """Lazy embedding backend.
+
+    sentence_transformers is the real deployment path. The deterministic hashing
+    backend exists so tests and offline development never need to download a
+    model; it is always labelled as such in the API.
+    """
+
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.provider = settings.embedding_provider
+        self._model = None
+        self._lock = threading.Lock()
+
+    @property
+    def model_name(self) -> str:
+        if self.provider == "gemini":
+            return self.settings.gemini_embedding_model
+        if self.provider == "hashing":
+            return f"deterministic-hashing-{self.settings.hashing_dimensions}d"
+        return self.settings.embedding_model
+
+    @property
+    def dimensions(self) -> int:
+        if self.provider == "hashing":
+            return self.settings.hashing_dimensions
+        if self.provider == "gemini":
+            return 768
+        return 384
+
+    def _load_model(self):
+        if self._model is not None:
+            return self._model
+        with self._lock:
+            if self._model is not None:
+                return self._model
+            try:
+                from sentence_transformers import SentenceTransformer
+            except ImportError as exc:  # pragma: no cover
+                raise EmbeddingError("sentence-transformers is not installed.") from exc
+            try:
+                self._model = SentenceTransformer(
+                    self.settings.embedding_model,
+                    device=self.settings.embedding_device,
+                )
+            except Exception as exc:  # pragma: no cover - network/model failure path
+                raise EmbeddingError(
+                    f"Embedding model '{self.settings.embedding_model}' could not be loaded: {exc}"
+                ) from exc
+            return self._model
+
+    def warmup(self) -> None:
+        if self.provider == "sentence_transformers":
+            self._load_model()
+
+    def encode_documents(self, texts: Iterable[str]) -> np.ndarray:
+        items = list(texts)
+        if not items:
+            return np.zeros((0, self.dimensions), dtype=np.float32)
+        if self.provider == "hashing":
+            return np.vstack([self._hash(text) for text in items]).astype(np.float32)
+        if self.provider == "gemini":
+            return self._encode_gemini(items, is_query=False)
+        model = self._load_model()
+        embeddings = model.encode(
+            items,
+            batch_size=32,
+            normalize_embeddings=True,
+            show_progress_bar=False,
+        )
+        return np.asarray(embeddings, dtype=np.float32)
+
+    def encode_query(self, query: str) -> np.ndarray:
+        if self.provider == "hashing":
+            return self._hash(query).astype(np.float32)
+        if self.provider == "gemini":
+            return self._encode_gemini([query], is_query=True)[0]
+        model = self._load_model()
+        instruction = ""
+        if "bge" in self.settings.embedding_model.lower():
+            instruction = "Represent this sentence for searching relevant passages: "
+        embedding = model.encode(
+            instruction + query,
+            normalize_embeddings=True,
+            show_progress_bar=False,
+        )
+        return np.asarray(embedding, dtype=np.float32)
+
+    def _encode_gemini(self, texts: list[str], is_query: bool) -> np.ndarray:
+        if not self.settings.gemini_api_key:
+            raise EmbeddingError("GEMINI_API_KEY is required for Gemini embeddings.")
+        import httpx
+
+        model = self.settings.gemini_embedding_model
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:batchEmbedContents"
+        payload = {
+            "requests": [
+                {
+                    "model": f"models/{model}",
+                    "content": {"parts": [{"text": text}]},
+                    "taskType": "RETRIEVAL_QUERY" if is_query else "RETRIEVAL_DOCUMENT",
+                }
+                for text in texts
+            ]
+        }
+        try:
+            response = httpx.post(
+                url,
+                params={"key": self.settings.gemini_api_key},
+                json=payload,
+                timeout=45,
+            )
+            response.raise_for_status()
+            data = response.json()
+            vectors = [item["values"] for item in data["embeddings"]]
+            array = np.asarray(vectors, dtype=np.float32)
+            norms = np.linalg.norm(array, axis=1, keepdims=True)
+            return array / np.maximum(norms, 1e-9)
+        except Exception as exc:
+            raise EmbeddingError(f"Gemini embedding request failed: {exc}") from exc
+
+    def _hash(self, text: str) -> np.ndarray:
+        dims = self.settings.hashing_dimensions
+        vector = np.zeros(dims, dtype=np.float32)
+        normalised = normalise_whitespace(text).casefold()
+        tokens = tokenize(normalised)
+        features: list[tuple[str, float]] = [(f"w:{token}", 1.0) for token in tokens]
+        compact = re.sub(r"\s+", " ", normalised)
+        for n in (3, 4):
+            for index in range(max(0, len(compact) - n + 1)):
+                features.append((f"c{n}:{compact[index:index + n]}", 0.35))
+        features.extend(
+            (f"id:{match.upper()}", 2.5)
+            for match in re.findall(r"\b[a-z]{1,6}-\d{2,8}\b", normalised)
+        )
+        counts: dict[str, float] = {}
+        for feature, weight in features:
+            counts[feature] = counts.get(feature, 0.0) + weight
+        for feature, value in counts.items():
+            digest = hashlib.blake2b(feature.encode("utf-8"), digest_size=8).digest()
+            number = int.from_bytes(digest, "big")
+            index = number % dims
+            sign = 1.0 if (number >> 63) & 1 else -1.0
+            vector[index] += sign * (1.0 + math.log1p(value))
+        norm = float(np.linalg.norm(vector))
+        if norm > 0:
+            vector /= norm
+        return vector
+
+
+class Reranker:
+    """Optional cross-encoder reranker with an honest fallback."""
+
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self._model = None
+        self._failed = False
+        self._lock = threading.Lock()
+
+    @property
+    def available(self) -> bool:
+        return self.settings.enable_reranker and not self._failed
+
+    def _load(self):
+        if self._model is not None or self._failed:
+            return self._model
+        with self._lock:
+            if self._model is not None or self._failed:
+                return self._model
+            try:
+                from sentence_transformers import CrossEncoder
+
+                self._model = CrossEncoder(
+                    self.settings.reranker_model,
+                    device=self.settings.embedding_device,
+                )
+            except Exception:
+                self._failed = True
+                self._model = None
+            return self._model
+
+    def score(self, query: str, texts: list[str]) -> list[float] | None:
+        if not self.settings.enable_reranker or not texts:
+            return None
+        model = self._load()
+        if model is None:
+            return None
+        try:
+            pairs = [(query, text) for text in texts]
+            scores = model.predict(pairs, show_progress_bar=False)
+            return [float(score) for score in np.asarray(scores).reshape(-1)]
+        except Exception:
+            self._failed = True
+            return None
