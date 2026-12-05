@@ -99,6 +99,17 @@ class Settings(BaseSettings):
         return aliases.get(value, value)
 
     @property
+    def llm_configured(self) -> bool:
+        """Whether the selected provider has the credentials it needs."""
+        if self.llm_provider == "gemini":
+            return bool(self.gemini_api_key or self.llm_api_key)
+        if self.llm_provider == "openai":
+            return bool(self.llm_api_key)
+        if self.llm_provider == "ollama":
+            return bool(self.llm_base_url)
+        return False
+
+    @property
     def allowed_origin_list(self) -> list[str]:
         if self.allowed_origins.strip() == "*":
             return ["*"]

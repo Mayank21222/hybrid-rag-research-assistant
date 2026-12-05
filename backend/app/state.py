@@ -103,9 +103,7 @@ class RAGState:
             status = "degraded"
         else:
             status = "ok"
-        llm_configured = self.settings.llm_provider != "extractive" and bool(
-            self.settings.llm_api_key or self.settings.llm_provider == "ollama"
-        )
+        llm_configured = self.settings.llm_configured
         return {
             "status": status,
             "version": self.settings.app_version,

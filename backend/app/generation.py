@@ -518,8 +518,9 @@ class AnswerGenerator:
         raise AnswerGenerationError(f"Unknown LLM provider '{provider}'")
 
     def _call_gemini(self, user_prompt: str) -> str:
-        if not self.settings.llm_api_key:
-            raise AnswerGenerationError("LLM_API_KEY / GEMINI_API_KEY is not configured.")
+        api_key = self.settings.gemini_api_key or self.settings.llm_api_key
+        if not api_key:
+            raise AnswerGenerationError("GEMINI_API_KEY is not configured.")
         model = self.settings.llm_model
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -535,7 +536,7 @@ class AnswerGenerator:
         }
         response = httpx.post(
             url,
-            params={"key": self.settings.llm_api_key},
+            params={"key": api_key},
             json=body,
             timeout=self.settings.llm_timeout_seconds,
         )

@@ -36,15 +36,7 @@ class LLMClient:
 
     @property
     def configured(self) -> bool:
-        if self.provider == "extractive":
-            return False
-        if self.provider == "gemini":
-            return bool(self.settings.gemini_api_key)
-        if self.provider == "openai":
-            return bool(self.settings.llm_api_key)
-        if self.provider == "ollama":
-            return bool(self.settings.llm_base_url)
-        return False
+        return self.settings.llm_configured
 
     @property
     def label(self) -> str:
