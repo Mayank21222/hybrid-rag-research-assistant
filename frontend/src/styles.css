@@ -514,6 +514,7 @@ p {
 .ghost-button {
   padding: 11px 18px;
   color: var(--muted);
+  background: transparent;
   border: 1px solid transparent;
 }
 
@@ -1187,7 +1188,7 @@ p {
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
   box-shadow: var(--shadow);
   overflow: hidden;
-  animation: rise 320ms ease;
+  animation: rise var(--dur-slow) var(--ease-out) both;
 }
 
 @keyframes rise {
@@ -1375,17 +1376,35 @@ p {
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.022);
   cursor: pointer;
+  animation: citation-in var(--dur) var(--ease-out) both;
   transition:
     color var(--dur) var(--ease-out),
     border-color var(--dur) var(--ease-out),
     background var(--dur) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out),
     transform var(--dur-fast) var(--ease-spring);
 }
 
-.citation-card:hover,
-.citation-card.active {
+@keyframes citation-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.citation-card:hover {
   border-color: rgba(134, 227, 170, 0.36);
   background: rgba(134, 227, 170, 0.055);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.28);
+}
+
+.citation-card.active {
+  border-color: rgba(134, 227, 170, 0.45);
+  background: rgba(134, 227, 170, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(134, 227, 170, 0.18);
 }
 
 .citation-top {
@@ -1565,6 +1584,8 @@ p {
   border: 1px solid var(--line);
   color: var(--muted);
   white-space: nowrap;
+  transition: color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out),
+    background var(--dur) var(--ease-out);
 }
 
 .score-pill.bm25 { color: var(--green); background: var(--green-soft); border-color: rgba(134, 227, 170, 0.22); }
@@ -1628,6 +1649,16 @@ p {
   display: block;
   -webkit-line-clamp: unset;
   color: var(--ink-soft);
+  animation: passage-reveal var(--dur) var(--ease-out) both;
+}
+
+@keyframes passage-reveal {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .text-toggle {
@@ -2831,10 +2862,6 @@ td strong {
     padding: 7px 8px;
   }
 
-  .status-pill {
-    display: none;
-  }
-
   .hero-copy h1 {
     font-size: clamp(40px, 11vw, 56px);
   }
@@ -3126,10 +3153,10 @@ td strong {
 .passage-card,
 .eval-mode-card {
   transition:
-    border-color 180ms ease,
-    background 180ms ease,
-    transform 180ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    box-shadow 180ms ease;
+    border-color var(--dur) var(--ease-out),
+    background var(--dur) var(--ease-out),
+    transform var(--dur-fast) var(--ease-spring),
+    box-shadow var(--dur) var(--ease-out);
 }
 
 .arch-card:hover,
@@ -3234,13 +3261,35 @@ td strong {
 }
 
 .panel-tabs {
+  position: relative;
   display: flex;
   gap: 5px;
   padding: 12px 24px;
   border-bottom: 1px solid var(--line);
 }
 
+.panel-tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+  transition:
+    transform var(--dur-slow) var(--ease-spring),
+    width var(--dur-slow) var(--ease-spring),
+    height var(--dur-slow) var(--ease-spring);
+}
+
+.panel-tab-indicator.settled {
+  transition: none;
+}
+
 .panel-tab {
+  position: relative;
+  z-index: 1;
   padding: 7px 14px;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -3249,18 +3298,19 @@ td strong {
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: color 180ms ease, background 180ms ease, border-color 180ms ease;
+  transition: color var(--dur) var(--ease-out), background var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out);
 }
 
-.panel-tab:hover {
+.panel-tab:hover:not(.active) {
   color: var(--ink-soft);
   background: rgba(255, 255, 255, 0.045);
 }
 
 .panel-tab.active {
   color: var(--ink);
-  border-color: var(--line);
-  background: rgba(255, 255, 255, 0.08);
+  border-color: transparent;
+  background: transparent;
 }
 
 .panel-body {
@@ -3474,6 +3524,27 @@ td strong {
   grid-column: 2;
   font-size: 11px;
   color: var(--muted-dim);
+}
+
+@media (max-width: 420px) {
+  /* Keep the API panel reachable without squeezing the brand: dot-only pill. */
+  .status-pill {
+    padding: 0;
+    width: 36px;
+    height: 36px;
+    justify-content: center;
+    gap: 0;
+    border-radius: 9px;
+  }
+
+  .status-pill-label {
+    display: none;
+  }
+
+  .status-pill .status-dot {
+    width: 8px;
+    height: 8px;
+  }
 }
 
 @media (max-width: 640px) {

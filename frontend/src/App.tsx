@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
   AlertIcon,
@@ -42,6 +42,7 @@ import type {
   Stats,
 } from "./types";
 import { SelectMenu } from "./SelectMenu";
+import { useSlidingIndicator } from "./useSlidingIndicator";
 import "./styles.css";
 
 type Tab = "ask" | "corpus" | "evaluation" | "architecture";
@@ -65,6 +66,11 @@ const TOP_K_OPTIONS = [3, 5, 8, 10, 15].map((value) => ({
   value,
   label: String(value),
 }));
+
+const PANEL_TABS: Array<{ id: PanelTab; label: string }> = [
+  { id: "health", label: "Health" },
+  { id: "endpoints", label: "Endpoints" },
+];
 
 function initialTab(): Tab {
   const hash = window.location.hash.replace("#", "") as Tab;
@@ -145,10 +151,13 @@ export default function App() {
             className="status-pill"
             onClick={() => setPanel("health")}
             aria-haspopup="dialog"
+            aria-label="Open API health panel"
             title="View live API health"
           >
             <span className={`status-dot ${healthy ? "ok" : health ? "warn" : "idle"}`} />
-            {health ? (healthy ? "Live API" : health.status) : "Connecting"}
+            <span className="status-pill-label">
+              {health ? (healthy ? "Live API" : health.status) : "Connecting"}
+            </span>
           </button>
           <button
             className="icon-button"
@@ -223,42 +232,15 @@ function AskPage({
   const [loading, setLoading] = useState<"ask" | "search" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeCitation, setActiveCitation] = useState<string | null>(null);
-  const [indicator, setIndicator] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const [slideReady, setSlideReady] = useState(false);
   const resultRef = useRef<HTMLDivElement | null>(null);
   const pickerRef = useRef<HTMLDivElement | null>(null);
-
   // Keep the selected-strategy pill aligned with whichever button is active,
   // including when the picker wraps to two columns on narrow screens.
-  useLayoutEffect(() => {
-    const picker = pickerRef.current;
-    if (!picker) return;
-    const measure = () => {
-      const active = picker.querySelector<HTMLButtonElement>(".mode-button.active");
-      if (!active) return;
-      setIndicator({
-        x: active.offsetLeft,
-        y: active.offsetTop,
-        w: active.offsetWidth,
-        h: active.offsetHeight,
-      });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(picker);
-    window.addEventListener("resize", measure);
-    document.fonts?.ready.then(measure).catch(() => undefined);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [mode]);
-
-  useEffect(() => {
-    if (!indicator || slideReady) return;
-    const frame = requestAnimationFrame(() => setSlideReady(true));
-    return () => cancelAnimationFrame(frame);
-  }, [indicator, slideReady]);
+  const { rect: indicator, ready: slideReady } = useSlidingIndicator(
+    pickerRef,
+    ".mode-button.active",
+    mode,
+  );
 
   const stepMode = (index: number, delta: number) => {
     const nextIndex = (index + delta + MODES.length) % MODES.length;
@@ -660,11 +642,12 @@ function AnswerView({
             <span className="mono small">{answer.citations.length} quote(s)</span>
           </div>
           <div className="citation-grid">
-            {answer.citations.map((citation) => (
+            {answer.citations.map((citation, index) => (
               <button
                 key={`${citation.chunk_id}-${citation.index}`}
                 id={`citation-${citation.source_id}`}
                 className={`citation-card ${activeCitation === citation.source_id ? "active" : ""}`}
+                style={{ animationDelay: `${Math.min(index * 40, 240)}ms` }}
                 onClick={() => {
                   onCitationClick(citation.source_id);
                   document.getElementById(`passage-${citation.chunk_id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1610,6 +1593,12 @@ function ApiPanel({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+  const { rect: tabIndicator, ready: tabSlideReady } = useSlidingIndicator(
+    tabsRef,
+    ".panel-tab.active",
+    tab,
+  );
 
   useEffect(() => {
     if (window.matchMedia("(pointer: fine)").matches) {
@@ -1692,23 +1681,43 @@ function ApiPanel({
           </button>
         </header>
 
-        <div className="panel-tabs" role="tablist" aria-label="API panel sections">
-          <button
-            role="tab"
-            aria-selected={tab === "health"}
-            className={`panel-tab ${tab === "health" ? "active" : ""}`}
-            onClick={() => setTab("health")}
-          >
-            Health
-          </button>
-          <button
-            role="tab"
-            aria-selected={tab === "endpoints"}
-            className={`panel-tab ${tab === "endpoints" ? "active" : ""}`}
-            onClick={() => setTab("endpoints")}
-          >
-            Endpoints
-          </button>
+        <div className="panel-tabs" role="tablist" aria-label="API panel sections" ref={tabsRef}>
+          {tabIndicator && (
+            <span
+              className={`panel-tab-indicator ${tabSlideReady ? "" : "settled"}`}
+              aria-hidden="true"
+              style={{
+                width: tabIndicator.w,
+                height: tabIndicator.h,
+                transform: `translate(${tabIndicator.x}px, ${tabIndicator.y}px)`,
+              }}
+            />
+          )}
+          {PANEL_TABS.map((item) => (
+            <button
+              key={item.id}
+              role="tab"
+              aria-selected={tab === item.id}
+              className={`panel-tab ${tab === item.id ? "active" : ""}`}
+              data-tab={item.id}
+              onClick={() => setTab(item.id)}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                event.preventDefault();
+                const index = PANEL_TABS.findIndex((entry) => entry.id === tab);
+                const step = event.key === "ArrowRight" ? 1 : -1;
+                const next = PANEL_TABS[(index + step + PANEL_TABS.length) % PANEL_TABS.length];
+                setTab(next.id);
+                requestAnimationFrame(() => {
+                  tabsRef.current
+                    ?.querySelector<HTMLButtonElement>(`[data-tab="${next.id}"]`)
+                    ?.focus();
+                });
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
 
         <div className="panel-body" role="tabpanel" key={tab}>

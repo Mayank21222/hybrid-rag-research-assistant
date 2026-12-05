@@ -42,7 +42,7 @@ The strategy picker slides one pill between the four options instead of swapping
 
 ![Live API panel](screenshots/08-api-panel.png)
 
-The header's **Live API** pill and docs icon open this drawer instead of leaving the app for raw JSON or Swagger: status and uptime, corpus counts, the embedding and answer providers, every health check, startup notes, a refresh action, a one-click JSON copy and an optional raw view. The **Endpoints** tab lists every route with links to Swagger UI and the OpenAPI schema.
+The header's **Live API** pill and docs icon open this drawer instead of leaving the app for raw JSON or Swagger: status and uptime, corpus counts, the embedding and answer providers, every health check, startup notes, a refresh action, a one-click JSON copy and an optional raw view. The **Endpoints** tab lists every route with links to Swagger UI and the OpenAPI schema. The drawer's tabs share the sliding-indicator treatment, and on narrow phones the pill collapses to its coloured status dot so it still fits the header.
 
 ## The problem
 

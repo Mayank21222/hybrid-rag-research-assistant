@@ -67,7 +67,7 @@ async function captureDesktop(browser) {
   });
 
   // The in-app API panel that replaces the raw /api/health and /docs links.
-  await page.getByRole("button", { name: /Live API|Connecting/i }).click();
+  await page.locator(".status-pill").click();
   await page.waitForSelector(".side-panel");
   await settle(page, 700);
   await shot(page, "08-api-panel.png");
