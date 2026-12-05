@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 
 def test_health_and_config(client):
     health = client.get("/api/health")

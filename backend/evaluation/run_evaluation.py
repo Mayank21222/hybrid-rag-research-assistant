@@ -11,12 +11,10 @@ store, indexes the public demo documents, and evaluates the committed dataset.
 from __future__ import annotations
 
 import json
-import os
 import statistics
 import tempfile
 import time
-from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.config import Settings
@@ -76,7 +74,7 @@ def main() -> None:
             "dataset_size": len(questions),
             "answerable_questions": sum(1 for q in questions if q["answerable"]),
             "unanswerable_questions": sum(1 for q in questions if not q["answerable"]),
-            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
             "chunk_size": chunk_size,
             "chunk_overlap": chunk_overlap,
             "embedding_provider": settings.embedding_provider,

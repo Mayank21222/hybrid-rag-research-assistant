@@ -115,7 +115,7 @@ class VectorStore:
         ids = (result.get("ids") or [[]])[0]
         distances = (result.get("distances") or [[]])[0]
         matches: list[tuple[str, float]] = []
-        for chunk_id, distance in zip(ids, distances):
+        for chunk_id, distance in zip(ids, distances, strict=False):
             similarity = max(0.0, min(1.0, 1.0 - float(distance)))
             matches.append((chunk_id, similarity))
         return matches

@@ -15,7 +15,6 @@ from .retrieval import Retriever
 from .security import wrap_untrusted_context
 from .text_utils import content_tokens, lexical_coverage, normalise_whitespace, split_sentences
 
-
 EXTRACTIVE_DISCLAIMER = (
     "Extractive mode (no language model). The answer below is assembled only from "
     "verbatim sentences in the retrieved passages; it is not generated text."
@@ -398,7 +397,7 @@ class AnswerGenerator:
                 notes=notes,
             )
         lines = [EXTRACTIVE_DISCLAIMER, ""]
-        for index, citation in enumerate(verified, start=1):
+        for citation in verified:
             lines.append(f'"{citation.quote}" [{citation.source_id}]')
             lines.append("")
         answer = "\n".join(lines).strip()

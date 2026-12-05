@@ -3,9 +3,9 @@ from __future__ import annotations
 import logging
 import time
 
-from .citations import build_citations, build_extractive_citations, best_sentence, rewrite_markers
+from .citations import build_citations, build_extractive_citations, rewrite_markers
 from .config import Settings
-from .llm import LLMError, get_llm_client, extract_json_object
+from .llm import LLMError, extract_json_object, get_llm_client
 from .models import AnswerResponse, RetrievalResult
 from .retrieval import RetrievalEngine
 from .security import build_untrusted_context, detect_prompt_injection

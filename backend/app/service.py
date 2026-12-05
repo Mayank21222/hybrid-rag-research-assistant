@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -177,18 +176,26 @@ class RAGService:
             extraction = extract_document(stored_path, filename)
         except UnsupportedDocumentError as exc:
             self.db.update_document(doc_id, status="unsupported", error=str(exc))
-            raise IngestFailure(str(exc), "unsupported_file_type", 415, self.db.get_document(doc_id))
+            raise IngestFailure(
+                str(exc), "unsupported_file_type", 415, self.db.get_document(doc_id)
+            ) from exc
         except ScannedPDFError as exc:
             self.db.update_document(doc_id, status="needs_ocr", error=str(exc))
-            raise IngestFailure(str(exc), "scanned_pdf_no_text_layer", 422, self.db.get_document(doc_id))
+            raise IngestFailure(
+                str(exc), "scanned_pdf_no_text_layer", 422, self.db.get_document(doc_id)
+            ) from exc
         except ExtractionError as exc:
             self.db.update_document(doc_id, status="failed", error=str(exc))
-            raise IngestFailure(str(exc), "extraction_failed", 422, self.db.get_document(doc_id))
+            raise IngestFailure(
+                str(exc), "extraction_failed", 422, self.db.get_document(doc_id)
+            ) from exc
 
         if extraction.character_count < 40:
             message = "Almost no extractable text was found in this file."
             self.db.update_document(doc_id, status="failed", error=message)
-            raise IngestFailure(message, "no_extractable_text", 422, self.db.get_document(doc_id))
+            raise IngestFailure(
+                message, "no_extractable_text", 422, self.db.get_document(doc_id)
+            ) from None
 
         chunks = build_chunks(
             doc_id=doc_id,
@@ -280,7 +287,9 @@ class RAGService:
             extraction = extract_document(path, document["filename"])
         except Exception as exc:
             self.db.update_document(doc_id, status="failed", error=str(exc))
-            raise IngestFailure(str(exc), "extraction_failed", 422, self.db.get_document(doc_id))
+            raise IngestFailure(
+                str(exc), "extraction_failed", 422, self.db.get_document(doc_id)
+            ) from exc
         chunks = build_chunks(
             doc_id=doc_id,
             title=document["title"],

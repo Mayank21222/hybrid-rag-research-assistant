@@ -4,11 +4,10 @@ import io
 from pathlib import Path
 
 import pytest
-from reportlab.lib.pagesizes import A4
-from reportlab.pdfgen import canvas
-
 from app.config import Settings
 from app.state import RAGState
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
 
 
 @pytest.fixture()
@@ -33,8 +32,8 @@ def state(settings: Settings) -> RAGState:
 
 @pytest.fixture()
 def client(settings: Settings):
-    from fastapi.testclient import TestClient
     from app.main import create_app
+    from fastapi.testclient import TestClient
 
     app = create_app(settings)
     with TestClient(app) as test_client:

@@ -4,7 +4,8 @@ import hashlib
 import math
 import re
 import threading
-from typing import Iterable
+from collections.abc import Iterable
+from pathlib import Path
 
 import numpy as np
 
@@ -28,6 +29,7 @@ class Embedder:
         self.settings = settings
         self.provider = settings.embedding_provider
         self._model = None
+        self._fastembed = None
         self._lock = threading.Lock()
 
     @property
@@ -45,6 +47,32 @@ class Embedder:
         if self.provider == "gemini":
             return 768
         return 384
+
+    def _load_fastembed(self):
+        """ONNX Runtime backend: same small model, no PyTorch in memory."""
+        if self._fastembed is not None:
+            return self._fastembed
+        with self._lock:
+            if self._fastembed is not None:
+                return self._fastembed
+            try:
+                from fastembed import TextEmbedding
+            except ImportError as exc:  # pragma: no cover
+                raise EmbeddingError("fastembed is not installed.") from exc
+            cache_dir = self.settings.fastembed_cache_dir or (
+                self.settings.resolved_chroma_dir.parent / "fastembed"
+            )
+            Path(cache_dir).mkdir(parents=True, exist_ok=True)
+            try:
+                self._fastembed = TextEmbedding(
+                    model_name=self.settings.embedding_model,
+                    cache_dir=str(cache_dir),
+                )
+            except Exception as exc:  # pragma: no cover - network/model failure path
+                raise EmbeddingError(
+                    f"FastEmbed model '{self.settings.embedding_model}' could not be loaded: {exc}"
+                ) from exc
+            return self._fastembed
 
     def _load_model(self):
         if self._model is not None:
@@ -70,6 +98,8 @@ class Embedder:
     def warmup(self) -> None:
         if self.provider == "sentence_transformers":
             self._load_model()
+        elif self.provider == "fastembed":
+            self._load_fastembed()
 
     def encode_documents(self, texts: Iterable[str]) -> np.ndarray:
         items = list(texts)
@@ -79,6 +109,11 @@ class Embedder:
             return np.vstack([self._hash(text) for text in items]).astype(np.float32)
         if self.provider == "gemini":
             return self._encode_gemini(items, is_query=False)
+        if self.provider == "fastembed":
+            model = self._load_fastembed()
+            return np.asarray(
+                list(model.embed(items, batch_size=32)), dtype=np.float32
+            )
         model = self._load_model()
         embeddings = model.encode(
             items,
@@ -93,6 +128,11 @@ class Embedder:
             return self._hash(query).astype(np.float32)
         if self.provider == "gemini":
             return self._encode_gemini([query], is_query=True)[0]
+        if self.provider == "fastembed":
+            model = self._load_fastembed()
+            return np.asarray(
+                list(model.query_embed(query)), dtype=np.float32
+            )[0]
         model = self._load_model()
         instruction = ""
         if "bge" in self.settings.embedding_model.lower():

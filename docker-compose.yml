@@ -1,0 +1,25 @@
+services:
+  app:
+    build: .
+    image: hybrid-rag:local
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: production
+      DATA_DIR: /data
+      DEMO_SEED: "true"
+      EMBEDDING_PROVIDER: sentence_transformers
+      ENABLE_RERANKER: "true"
+      LLM_PROVIDER: extractive
+    volumes:
+      - rag-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+    restart: unless-stopped
+
+volumes:
+  rag-data:

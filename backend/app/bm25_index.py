@@ -3,7 +3,6 @@ from __future__ import annotations
 import threading
 from typing import Any
 
-from .db import Database
 from .text_utils import tokenize
 
 
@@ -69,7 +68,7 @@ class BM25Index:
         scores = list(result.scores[0]) if len(result.scores) else []
         pairs = [
             (str(chunk_id), float(score))
-            for chunk_id, score in zip(documents, scores)
+            for chunk_id, score in zip(documents, scores, strict=False)
             if float(score) > 0
         ]
         return pairs

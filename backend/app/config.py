@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-EmbeddingProvider = Literal["sentence_transformers", "gemini", "hashing"]
+EmbeddingProvider = Literal["sentence_transformers", "fastembed", "gemini", "hashing"]
 LLMProvider = Literal["gemini", "openai", "ollama", "extractive"]
 SearchMode = Literal["bm25", "dense", "hybrid", "hybrid_rerank"]
 
@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     embedding_provider: EmbeddingProvider = "sentence_transformers"
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_device: str = "cpu"
+    fastembed_cache_dir: Path | None = None
     gemini_api_key: str | None = None
     gemini_embedding_model: str = "gemini-embedding-001"
     hashing_dimensions: int = 384

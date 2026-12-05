@@ -1,15 +1,10 @@
 from __future__ import annotations
 
-import hashlib
-from pathlib import Path
-
 import pytest
-
-from app.extractors import ExtractionError, chunk_document, extract_document
+from app.extractors import chunk_document, extract_document
 from app.ingestion import IngestionError
 from app.retrieval import reciprocal_rank_fusion
 from app.security import scan_for_injection
-from app.text_utils import normalise_for_match
 
 
 def test_markdown_extraction_and_chunk_metadata(state):

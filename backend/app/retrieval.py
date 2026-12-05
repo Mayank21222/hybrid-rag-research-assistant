@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import time
 import re
+import time
 from typing import Any
 
 from .bm25_index import BM25Index
@@ -146,7 +146,7 @@ class Retriever:
                         + 0.20 * dense
                     )
             else:
-                for chunk_id, score in zip(rerank_candidates, scores):
+                for chunk_id, score in zip(rerank_candidates, scores, strict=False):
                     rerank_scores[chunk_id] = float(score)
                 notes.append("Cross-encoder reranked the top RRF candidates.")
             timings["rerank_ms"] = round((time.perf_counter() - start) * 1000, 2)

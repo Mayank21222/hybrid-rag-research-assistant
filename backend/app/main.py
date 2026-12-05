@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import Settings, get_settings
-from .demo import DEMO_DOCUMENTS, DISCLAIMER, EXAMPLE_QUESTIONS
+from .demo import DISCLAIMER, EXAMPLE_QUESTIONS
 from .extractors import ExtractionError
 from .models import (
     AnswerResponse,
@@ -21,7 +21,6 @@ from .models import (
     DemoInfoResponse,
     DocumentListResponse,
     DocumentOut,
-    ErrorResponse,
     EvaluationResponse,
     HealthResponse,
     SearchRequest,
@@ -38,6 +37,17 @@ MODE_DESCRIPTIONS = {
     "hybrid": "BM25 + dense candidates fused with Reciprocal Rank Fusion (k=60).",
     "hybrid_rerank": "RRF candidates re-scored with a cross-encoder reranker.",
 }
+
+
+def mode_descriptions(settings: Settings) -> dict[str, str]:
+    if settings.enable_reranker:
+        return MODE_DESCRIPTIONS
+    descriptions = dict(MODE_DESCRIPTIONS)
+    descriptions["hybrid_rerank"] = (
+        "RRF candidates re-scored with a calibrated lexical/semantic blend; "
+        "the cross-encoder is disabled on this deployment."
+    )
+    return descriptions
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -192,7 +202,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "documents": counts["documents"],
             "chunks": counts["chunks"],
             "example_questions": EXAMPLE_QUESTIONS,
-            "mode_descriptions": MODE_DESCRIPTIONS,
+            "mode_descriptions": mode_descriptions(settings),
             "disclaimer": DISCLAIMER,
         }
 
