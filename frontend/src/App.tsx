@@ -44,6 +44,7 @@ import type {
 import "./styles.css";
 
 type Tab = "ask" | "corpus" | "evaluation" | "architecture";
+type PanelTab = "health" | "endpoints";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "ask", label: "Ask" },
@@ -71,6 +72,7 @@ export default function App() {
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [metaError, setMetaError] = useState<string | null>(null);
+  const [panel, setPanel] = useState<PanelTab | null>(null);
 
   const refreshStats = useCallback(() => {
     api.stats().then(setStats).catch(() => undefined);
@@ -133,13 +135,23 @@ export default function App() {
           ))}
         </nav>
         <div className="top-actions">
-          <a className="status-pill" href="/api/health" target="_blank" rel="noreferrer">
+          <button
+            className="status-pill"
+            onClick={() => setPanel("health")}
+            aria-haspopup="dialog"
+            title="View live API health"
+          >
             <span className={`status-dot ${healthy ? "ok" : health ? "warn" : "idle"}`} />
             {health ? (healthy ? "Live API" : health.status) : "Connecting"}
-          </a>
-          <a className="icon-button" href="/docs" target="_blank" title="API documentation">
+          </button>
+          <button
+            className="icon-button"
+            onClick={() => setPanel("endpoints")}
+            aria-haspopup="dialog"
+            title="API reference and documentation"
+          >
             <DocsIcon />
-          </a>
+          </button>
           <a className="icon-button" href={gitHubUrl} target="_blank" rel="noreferrer" title="GitHub">
             <GithubIcon />
           </a>
@@ -148,7 +160,7 @@ export default function App() {
 
       {metaError && <div className="connection-banner">{metaError}</div>}
 
-      <main>
+      <main className="page-shell" key={tab}>
         {tab === "ask" && (
           <AskPage
             health={health}
@@ -163,7 +175,19 @@ export default function App() {
         {tab === "architecture" && <ArchitecturePage config={config} stats={stats} />}
       </main>
 
-      <Footer config={config} />
+      <Footer config={config} onOpenPanel={setPanel} />
+
+      {panel && (
+        <ApiPanel
+          key={panel}
+          initialTab={panel}
+          onClose={() => setPanel(null)}
+          health={health}
+          config={config}
+          stats={stats}
+          onRefresh={() => api.health().then(setHealth)}
+        />
+      )}
     </div>
   );
 }
@@ -1332,10 +1356,10 @@ function ArchitecturePage({ config, stats }: { config: Config | null; stats: Sta
         </ArchCard>
         <ArchCard title="Honest answer modes" tone="violet">
           <p>
-            The deployed demo currently runs in <strong>{config?.answer_mode ?? "extractive"}</strong>{" "}
-            mode. It never pretends to be an LLM: extractive answers are labelled verbatim. A
-            cloud provider can be enabled with environment variables; failures fall back to
-            extractive rather than inventing output.
+            The deployed demo answers with <strong>{config?.answer_mode ?? "extractive"}</strong>.{" "}
+            Generated answers must quote retrieved text verbatim; if the provider fails or a quote
+            fails verification, the app falls back to a labelled extractive answer or abstains.
+            It never presents a template as a model answer.
           </p>
         </ArchCard>
       </div>
@@ -1371,8 +1395,8 @@ function ArchitecturePage({ config, stats }: { config: Config | null; stats: Sta
           </div>
           <div className="runtime-list">
             <RuntimeRow label="Frontend + API" value="one FastAPI origin · SPA static build" />
-            <RuntimeRow label="Metadata" value="SQLite on a persistent volume" />
-            <RuntimeRow label="Vectors" value="Chroma persistent client on the same volume" />
+            <RuntimeRow label="Metadata" value="SQLite in function scratch space (ephemeral on Vercel)" />
+            <RuntimeRow label="Vectors" value="Chroma in function scratch space, rebuilt from chunks" />
             <RuntimeRow label="Embeddings" value={stats?.embedding_model ?? config?.embedding_model ?? "sentence transformers"} />
             <RuntimeRow label="Answer model" value={config?.answer_mode ?? "extractive fallback"} />
             <RuntimeRow label="Secrets" value="server environment variables only" />
@@ -1406,7 +1430,13 @@ function RuntimeRow({ label, value }: { label: string; value: string }) {
 /* Footer                                                                     */
 /* -------------------------------------------------------------------------- */
 
-function Footer({ config }: { config: Config | null }) {
+function Footer({
+  config,
+  onOpenPanel,
+}: {
+  config: Config | null;
+  onOpenPanel: (tab: PanelTab) => void;
+}) {
   return (
     <footer className="footer">
       <div>
@@ -1417,9 +1447,15 @@ function Footer({ config }: { config: Config | null }) {
         </p>
       </div>
       <div className="footer-links">
-        <a href="/docs" target="_blank" rel="noreferrer">API docs <ExternalIcon width={13} height={13} /></a>
-        <a href="/api/health" target="_blank" rel="noreferrer">Health <ExternalIcon width={13} height={13} /></a>
-        <a href="https://github.com/Mayank21222/hybrid-rag-research-assistant" target="_blank" rel="noreferrer">GitHub <GithubIcon width={13} height={13} /></a>
+        <button className="footer-link" onClick={() => onOpenPanel("endpoints")}>
+          API reference <ChevronIcon width={13} height={13} />
+        </button>
+        <button className="footer-link" onClick={() => onOpenPanel("health")}>
+          Health <ChevronIcon width={13} height={13} />
+        </button>
+        <a href="https://github.com/Mayank21222/hybrid-rag-research-assistant" target="_blank" rel="noreferrer">
+          GitHub <ExternalIcon width={13} height={13} />
+        </a>
       </div>
       <div className="footer-meta mono small">
         v{config?.version ?? "1.0.0"} · answer mode: {config?.answer_mode ?? "extractive"} ·{" "}
@@ -1428,3 +1464,315 @@ function Footer({ config }: { config: Config | null }) {
     </footer>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/* API / health panel                                                         */
+/* -------------------------------------------------------------------------- */
+
+const ENDPOINTS: Array<[string, string, string]> = [
+  ["GET", "/api/health", "Liveness, index counts, provider status"],
+  ["GET", "/api/config", "Effective retrieval and model configuration"],
+  ["GET", "/api/stats", "Corpus counts, limits and latest evaluation"],
+  ["GET", "/api/demo", "Example questions and strategy descriptions"],
+  ["POST", "/api/search", "BM25, dense, hybrid or reranked retrieval"],
+  ["POST", "/api/ask", "Grounded answer with verified citations"],
+  ["GET", "/api/documents", "Corpus metadata and ingestion status"],
+  ["POST", "/api/documents/upload", "PDF/TXT/MD upload with chunk settings"],
+  ["GET", "/api/evaluation", "Committed 48-question evaluation results"],
+  ["GET", "/docs", "Interactive OpenAPI documentation"],
+];
+
+const CHECK_LABELS: Record<string, string> = {
+  database: "Database",
+  bm25: "BM25 index",
+  vector_store: "Vector store",
+  vector_count_matches_sqlite: "Vector count matches SQLite",
+  demo_corpus_indexed: "Demo corpus indexed",
+};
+
+function humanise(key: string): string {
+  return (
+    CHECK_LABELS[key] ??
+    key.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase())
+  );
+}
+
+function statusLabel(status?: string): string {
+  if (status === "ok") return "Operational";
+  if (status === "degraded") return "Degraded";
+  if (status === "error") return "Error";
+  return "Connecting";
+}
+
+function formatUptime(seconds?: number): string {
+  if (seconds === undefined) return "—";
+  const total = Math.max(0, Math.round(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  if (hours) return `${hours}h ${minutes}m`;
+  if (minutes) return `${minutes}m ${secs}s`;
+  return `${secs}s`;
+}
+
+function ApiPanel({
+  initialTab,
+  onClose,
+  health,
+  config,
+  stats,
+  onRefresh,
+}: {
+  initialTab: PanelTab;
+  onClose: () => void;
+  health: Health | null;
+  config: Config | null;
+  stats: Stats | null;
+  onRefresh: () => Promise<unknown>;
+}) {
+  const [tab, setTab] = useState<PanelTab>(initialTab);
+  const [raw, setRaw] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (window.matchMedia("(pointer: fine)").matches) {
+      closeRef.current?.focus();
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [onClose]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    setError(null);
+    try {
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Health check failed.");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const rawText = JSON.stringify(health, null, 2);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(rawText);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setError("Clipboard access was blocked by the browser.");
+    }
+  };
+
+  const checks = Object.entries(health?.checks ?? {}).filter(
+    ([, value]) => typeof value === "boolean",
+  ) as Array<[string, boolean]>;
+  const notes = Array.isArray(health?.checks?.startup_notes)
+    ? (health.checks.startup_notes as string[])
+    : [];
+
+  return (
+    <div
+      className="panel-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <aside
+        className="side-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="api-panel-title"
+      >
+        <header className="panel-header">
+          <div>
+            <span className="panel-kicker mono">LIVE SYSTEM</span>
+            <h2 id="api-panel-title">
+              {tab === "health" ? "API health" : "API reference"}
+            </h2>
+            <p>
+              {tab === "health"
+                ? "A readable view of the running service instead of raw JSON."
+                : "Every endpoint used by this interface, served by the same FastAPI app."}
+            </p>
+          </div>
+          <button ref={closeRef} className="icon-button" onClick={onClose} aria-label="Close panel">
+            <CloseIcon />
+          </button>
+        </header>
+
+        <div className="panel-tabs" role="tablist" aria-label="API panel sections">
+          <button
+            role="tab"
+            aria-selected={tab === "health"}
+            className={`panel-tab ${tab === "health" ? "active" : ""}`}
+            onClick={() => setTab("health")}
+          >
+            Health
+          </button>
+          <button
+            role="tab"
+            aria-selected={tab === "endpoints"}
+            className={`panel-tab ${tab === "endpoints" ? "active" : ""}`}
+            onClick={() => setTab("endpoints")}
+          >
+            Endpoints
+          </button>
+        </div>
+
+        <div className="panel-body" role="tabpanel" key={tab}>
+          {tab === "health" && (
+            <>
+              <div className="panel-status">
+                <span
+                  className={`status-dot ${
+                    health?.status === "ok" ? "ok" : health ? "warn" : "idle"
+                  }`}
+                />
+                <div>
+                  <strong>{statusLabel(health?.status)}</strong>
+                  <span>uptime {formatUptime(health?.uptime_seconds)}</span>
+                </div>
+                <span className="mono small">{health?.environment ?? "loading"}</span>
+              </div>
+
+              {error && (
+                <div className="panel-error">
+                  <AlertIcon width={15} height={15} /> {error}
+                </div>
+              )}
+
+              <div className="panel-metrics">
+                <div className="panel-metric">
+                  <strong>{health?.documents ?? stats?.documents ?? "—"}</strong>
+                  <span>documents</span>
+                </div>
+                <div className="panel-metric">
+                  <strong>{health?.chunks ?? stats?.chunks ?? "—"}</strong>
+                  <span>chunks</span>
+                </div>
+                <div className="panel-metric">
+                  <strong>{health?.vector_chunks ?? "—"}</strong>
+                  <span>vectors</span>
+                </div>
+              </div>
+
+              <section className="panel-section">
+                <h3>Providers</h3>
+                <PanelRow
+                  label="Embeddings"
+                  value={
+                    health
+                      ? `${health.embedding_provider} · ${health.embedding_model}`
+                      : "—"
+                  }
+                />
+                <PanelRow
+                  label="Answer model"
+                  value={
+                    health?.llm_configured
+                      ? `${health.llm_provider} · ${health.llm_model ?? "configured"}`
+                      : "extractive fallback"
+                  }
+                />
+                <PanelRow label="Reranker" value={config?.enable_reranker ? "enabled" : "disabled"} />
+                <PanelRow label="Version" value={health?.version ?? config?.version ?? "—"} />
+              </section>
+
+              <section className="panel-section">
+                <h3>Checks</h3>
+                {checks.map(([key, ok]) => (
+                  <div className="check-row" key={key}>
+                    <span className={`check-mark ${ok ? "ok" : "bad"}`}>
+                      {ok ? <CheckIcon width={13} height={13} /> : <AlertIcon width={13} height={13} />}
+                    </span>
+                    <span>{humanise(key)}</span>
+                    <strong>{ok ? "pass" : "attention"}</strong>
+                  </div>
+                ))}
+                {!checks.length && <p className="panel-empty">Waiting for the health payload…</p>}
+              </section>
+
+              {notes.length > 0 && (
+                <section className="panel-section">
+                  <h3>Startup notes</h3>
+                  {notes.map((note) => (
+                    <p className="panel-note" key={note}>{note}</p>
+                  ))}
+                </section>
+              )}
+
+              <div className="panel-actions">
+                <button className="secondary-button" onClick={refresh} disabled={refreshing}>
+                  <RefreshIcon width={14} height={14} />
+                  {refreshing ? "Refreshing…" : "Refresh"}
+                </button>
+                <button className="ghost-button" onClick={() => setRaw(!raw)}>
+                  {raw ? "Hide raw JSON" : "View raw JSON"}
+                </button>
+                <button className="ghost-button" onClick={copy}>
+                  <CopyIcon width={14} height={14} /> {copied ? "Copied" : "Copy JSON"}
+                </button>
+              </div>
+
+              {raw && <pre className="raw-json">{rawText}</pre>}
+            </>
+          )}
+
+          {tab === "endpoints" && (
+            <>
+              <p className="panel-lede">
+                The SPA and the JSON API share one FastAPI origin. Interactive documentation is
+                generated from the same schema; every response is live.
+              </p>
+              <div className="endpoint-list panel-endpoints">
+                {ENDPOINTS.map(([method, path, description]) => (
+                  <div className="endpoint-row" key={`${method}-${path}`}>
+                    <span className={`method ${method.toLowerCase()}`}>{method}</span>
+                    <code>{path}</code>
+                    <span>{description}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="panel-actions">
+                <a className="primary-button" href="/docs" target="_blank" rel="noreferrer">
+                  Open Swagger UI <ExternalIcon width={14} height={14} />
+                </a>
+                <a className="secondary-button" href="/openapi.json" target="_blank" rel="noreferrer">
+                  OpenAPI JSON <ExternalIcon width={14} height={14} />
+                </a>
+              </div>
+            </>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function PanelRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="panel-row">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
