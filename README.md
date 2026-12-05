@@ -23,7 +23,7 @@ Ask questions across a document collection and get answers whose every quotation
 |---|---|
 | ![Architecture](screenshots/06-architecture.png) | ![Mobile](screenshots/07-mobile.png) |
 
-These screenshots were captured locally before the Gemini key was enabled, so the answer panels show the extractive banner. The deployed UI is the same build; only the answer mode label changes when generation is live.
+These screenshots were captured from the deployed build with Gemini enabled, so the answer panels show live LLM-generated answers with verified citations.
 
 ## The problem
 
@@ -179,7 +179,7 @@ docker compose up --build   # http://localhost:8000
 Tests and lint:
 
 ```bash
-cd backend && pytest -q && ruff check .
+cd backend && python -m pytest -q && ruff check .
 cd frontend && npm run typecheck && npm run build
 ```
 
@@ -215,6 +215,7 @@ The public instance runs on **Vercel** as one Python Function (FastAPI), with th
 ### Health and error handling
 
 - `GET /api/health` reports database, BM25, vector store, chunk-count agreement and demo-index status; the live check returns `status: ok`.
+- The header's **Live API** pill opens an in-app health drawer that renders the same payload readably: uptime, corpus counts, provider rows, pass/fail checks, startup notes, refresh, copy JSON and an optional raw view. The docs icon opens an endpoint reference from the same drawer; raw JSON is never the only way to see status.
 - If the model provider fails, answer generation falls back to the extractive path and the response says so; retrieval errors return `503` with `code: retrieval_unavailable`.
 - Rate limits: 40 requests/minute for ask/search, 10 uploads/minute per IP, per function instance.
 
@@ -273,7 +274,7 @@ A fourth, structural constraint: **Railway's trial** on this account had expired
 
 ```bash
 # 1. tests
-cd backend && pytest -q
+cd backend && python -m pytest -q
 
 # 2. evaluation (writes evaluation/results/latest.{json,md})
 python -m evaluation.run_evaluation
