@@ -160,7 +160,7 @@ EMBEDDING_PROVIDER=hashing python -m evaluation.run_evaluation   # fast, no down
 ```bash
 # Backend (Python 3.11+)
 python -m venv .venv && source .venv/bin/activate
-pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+pip install -r backend/requirements-full.txt -r backend/requirements-dev.txt
 cd backend && uvicorn app.main:app --reload --port 8000
 
 # Frontend (Node 20+)

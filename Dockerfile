@@ -33,8 +33,8 @@ RUN apt-get update \
 # Install a CPU-only PyTorch first so the image does not pull multi-GB CUDA wheels.
 RUN pip install --index-url https://download.pytorch.org/whl/cpu torch
 
-COPY backend/requirements.txt ./requirements.txt
-RUN pip install -r requirements.txt
+COPY backend/requirements-full.txt ./requirements-full.txt
+RUN pip install -r requirements-full.txt
 
 COPY backend/ ./
 COPY --from=frontend /ui/dist ./app/static

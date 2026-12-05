@@ -1,9 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": {
-    "backend/app/main.py": {
-      "maxDuration": 300,
-      "memory": 2048
+  "services": {
+    "web": {
+      "root": ".",
+      "framework": "fastapi",
+      "entrypoint": "backend.app.main:app"
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "type": "service",
+        "service": "web"
+      }
+    }
+  ]
 }
