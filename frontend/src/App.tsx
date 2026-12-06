@@ -37,6 +37,7 @@ import {
   remove as removeQueued,
   saveQuestion,
   saveUpload,
+  clearQueue,
 } from "./offline";
 import type { PendingQuestion } from "./offline";
 import type {
@@ -162,6 +163,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // A full reload starts a new session and drops any queued offline work,
+    // so a refreshed page shows a clean state instead of stale uploads.
+    const nav = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    if (nav?.type === "reload") void clearQueue();
     void refreshMeta(false);
     const interval = window.setInterval(() => {
       api

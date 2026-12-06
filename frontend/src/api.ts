@@ -52,15 +52,30 @@ function randomId(): string {
 }
 
 function sessionId(): string {
+  // A full page reload starts a fresh session: the previous uploads are
+  // no longer shown (they remain server-side until the TTL garbage
+  // collector removes them), while an in-tab refresh of the Corpus list
+  // keeps the current session and only re-reads it.
+  let isReload = false;
   try {
-    const existing = window.localStorage.getItem(SESSION_KEY);
-    if (existing && SESSION_RE.test(existing)) return existing;
+    const nav = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    isReload = nav?.type === "reload";
   } catch {
-    /* storage can be blocked in private browsing */
+    /* performance API unavailable */
+  }
+  if (!isReload) {
+    try {
+      const existing = window.sessionStorage.getItem(SESSION_KEY);
+      if (existing && SESSION_RE.test(existing)) return existing;
+    } catch {
+      /* storage can be blocked in private browsing */
+    }
   }
   const created = randomId();
   try {
-    window.localStorage.setItem(SESSION_KEY, created);
+    window.sessionStorage.setItem(SESSION_KEY, created);
   } catch {
     /* keep the in-memory value for this page load */
   }
