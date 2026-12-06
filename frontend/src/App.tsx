@@ -1096,8 +1096,9 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
             {uploading ? "Queueing…" : "Upload and index"}
           </button>
           <p className="form-note">
-            Uploads stay scoped to this browser session; the demo corpus is public. Scanned
-            PDFs without a text layer are rejected honestly; OCR is not enabled.
+            Uploads stay scoped to this browser session and may be lost if Vercel recycles the
+            function; the demo corpus is public. Scanned PDFs without a text layer are rejected
+            honestly; OCR is not enabled.
           </p>
         </form>
 

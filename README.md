@@ -153,7 +153,7 @@ Interactive docs: https://hybrid-rag-research-assistant.vercel.app/docs, OpenAPI
 
 ### Upload privacy and destructive actions
 
-Uploads are scoped to a browser session. The server issues an HttpOnly `rag_session` cookie; the same value can be supplied with `X-Session-Id` for non-browser clients. `GET /api/documents`, `/api/search`, `/api/ask` and the chunk inspector only see the public demo corpus plus the caller's own uploads. Deleting or re-indexing another session's document returns `404`, and demo documents return `403` unless the request carries the admin token. Re-index and delete are rate-limited like uploads, so a visitor cannot repeatedly trigger embedding work. The application no longer stores or exposes a shared recent-query log.
+Uploads are scoped to a browser session. The server issues an HttpOnly `rag_session` cookie; the same value can be supplied with `X-Session-Id` for non-browser clients. `GET /api/documents`, `/api/search`, `/api/ask` and the chunk inspector only see the public demo corpus plus the caller's own uploads. Deleting or re-indexing another session's document returns `404`, and demo documents return `403` unless the request carries the admin token. Re-index and delete are rate-limited like uploads, so a visitor cannot repeatedly trigger embedding work. The application no longer stores or exposes a shared recent-query log. This is an access boundary, not a durability guarantee: Vercel may route consecutive requests to different function instances with separate `/tmp` state, so an upload can be missing from a later search or delete even within the same browser session.
 
 ## Evaluation: actual results
 
@@ -282,7 +282,7 @@ A fourth, structural constraint: **Railway's trial** on this account had expired
 - **Reranker disabled** in the public deployment; enabled locally. The FastEmbed + PyTorch cross-encoder combination is deliberately not exercised in production.
 - **Gemini free-tier limits:** transport/rate-limit failures or malformed citation JSON trigger the labelled extractive fallback; an explicit model verdict that the context is insufficient triggers abstention, not a guessed extractive answer. Generated answers add ~1.8 s of latency.
 - **No OCR:** image-only PDFs are rejected with an explicit "needs OCR / no text layer" status rather than silently producing empty chunks.
-- **Uploads:** accepted uploads are private to the browser session, but still ephemeral on Vercel. A 202 response is followed by background indexing; if the instance is recycled between the response and the task, startup recovery retries the queued document on the next instance.
+- **Uploads:** accepted uploads are private to the browser session, but still ephemeral on Vercel. A 202 response is followed by background indexing; if the instance is recycled between the response and the task, startup recovery retries the queued document on the next instance. Because requests may be routed to a different instance, an upload can be absent from search/delete entirely, not only after a formal restart. A durable demo needs an external metadata/vector store.
 - **Rate limits** are per-instance, so they reset when the function is recycled; stale limiter buckets are pruned, and proxied client addresses use the trusted last hop.
 - **Screenshots** are captured from the live deployment, so they reflect real latency, providers and answer labels rather than a local fixture. Re-run `scripts/refresh_screenshots.sh` after a redeploy.
 
