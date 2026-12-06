@@ -214,7 +214,8 @@ cd frontend && npm run typecheck && npm run build
 
 The public instance runs on **Vercel** as one Python Function (FastAPI), with the built React SPA served from the same project.
 
-- **Frontend:** the React SPA is built, committed and promoted to Vercel's CDN at `/`. API routes are declared before the static mount, so `/api/*` reaches the function while assets are served from the edge.
+- **Frontend:** the React SPA is built and committed. The function serves hashed assets with `Cache-Control: immutable` and the shell with a 60 s edge TTL, so Vercel's CDN answers repeat visits without touching the function. API routes are `private, no-store` because they carry the session cookie. Fonts load asynchronously, so a slow or blocked font host cannot hold up the first paint.
+- **Measured page load:** 1.1 s desktop and 0.5 s mobile emulation (Chromium, `bom1`), down from 1.3 s and 1.6 s before the assets were cacheable; with the Google Fonts host blocked the document still reached `DOMContentLoaded` in 0.2 s using the fallback stack.
 - **Backend:** the FastAPI app is exported as a single Vercel Function through `[tool.vercel] entrypoint = "backend.app.main:app"`. The bundle is **487 MB** (Vercel's Python limit is 500 MB), with 2 GB memory and a 300 s maximum duration on Fluid compute.
 - **Inference:** answer generation uses **Gemini** (`gemini-3.5-flash-lite`) with a verified-citation response schema; retrieval embeddings run locally in the function. Nothing depends on a laptop or a local Ollama instance. Gemini free-tier limits or malformed model output fall back to the labelled extractive path.
 - **Embeddings:** the function uses **FastEmbed** — the same `BAAI/bge-small-en-v1.5` weights through ONNX Runtime — because PyTorch pushed the bundle to 5.8 GB. Measured idle RSS: **283 MB**.
@@ -309,7 +310,7 @@ A fifth defect was introduced by the session-scoped deduplication change itself.
 
 - **No durable persistence on Vercel Free:** uploaded documents and the index do not survive a restart or redeploy; the demo corpus is reseeded. Mitigated, not solved: `SNAPSHOT_PATH` + the admin export/import endpoints let you carry the corpus across a redeploy, but the automatic fix is an external metadata/vector store.
 - Demo corpus is **synthetic**; metrics are on that corpus, not on external documents.
-- **Cold start:** a new function instance downloads the ONNX weights (~90 MB) and re-embeds 14 documents; the first request after a fresh deployment measured **11.8 s**.
+- **Cold start:** a new function instance downloads the ONNX weights (~90 MB) and re-embeds 14 documents; the first request after a fresh deployment measured **11.8 s**. The retrieval stack now starts on the first API call instead of in a startup hook, and the shell is edge-cached, so that delay no longer blocks the page: it paints immediately and shows `Connecting` while the indexes warm up.
 - **Reranker disabled** in the public deployment; enabled locally. The FastEmbed + PyTorch cross-encoder combination is deliberately not exercised in production.
 - **Gemini free-tier limits:** transport/rate-limit failures or malformed citation JSON trigger the labelled extractive fallback; an explicit model verdict that the context is insufficient triggers abstention, not a guessed extractive answer. Generated answers add ~1.8 s of latency.
 - **No OCR:** image-only PDFs are rejected with an explicit "needs OCR / no text layer" status rather than silently producing empty chunks.
