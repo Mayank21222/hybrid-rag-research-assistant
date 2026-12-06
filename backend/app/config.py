@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     answerability_min_dense: float = 0.28
     enable_reranker: bool = True
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    # ONNX port of the same MiniLM cross-encoder, used by the FastEmbed profile
+    # so the serverless deployment can rerank without PyTorch.
+    fastembed_reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
     rerank_candidates: int = Field(default=20, ge=2, le=50)
 
     # API / security

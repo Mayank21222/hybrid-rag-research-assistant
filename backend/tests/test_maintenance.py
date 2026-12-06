@@ -178,6 +178,31 @@ def test_snapshot_import_restores_the_public_demo_corpus(settings, tmp_path):
     assert state.vector_store.count() == state.db.counts()["chunks"]
 
 
+def test_snapshot_autosaves_after_upload_and_delete(settings, tmp_path):
+    import json
+
+    snapshot_path = tmp_path / "autosave.json"
+    settings.snapshot_path = snapshot_path
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/documents/upload",
+            files={"file": ("note.txt", b"A note that must survive a restart.", "text/plain")},
+            data={"wait": "true"},
+        )
+        assert response.status_code == 200
+        document_id = response.json()["id"]
+        payload = json.loads(snapshot_path.read_text())
+        assert any(doc["id"] == document_id for doc in payload["documents"])
+
+        assert client.delete(f"/api/documents/{document_id}").status_code == 200
+        payload = json.loads(snapshot_path.read_text())
+        assert all(doc["id"] != document_id for doc in payload["documents"])
+
+
 def test_garbage_collection_removes_expired_uploads(settings):
     from app.state import RAGState
 

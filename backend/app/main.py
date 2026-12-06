@@ -252,6 +252,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.rag = state
         return state
 
+    def index_and_persist(document_id: str) -> None:
+        """Index in the background, then refresh the on-disk snapshot."""
+        rag_state().ingestion.index_document(document_id)
+        rag_state().autosave_snapshot()
+
     def readable_document(document_id: str, request: Request) -> dict[str, Any]:
         state = rag_state()
         document = state.db.get_document(document_id)
@@ -291,7 +296,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "answer_mode": "extractive"
                 if settings.llm_provider == "extractive"
                 else settings.llm_provider,
-                "reranker_model": settings.reranker_model,
+                "reranker_model": state.reranker.model_name,
+                "reranker_runtime": state.reranker.runtime,
                 "rrf_k": settings.rrf_k,
                 "retrieval_candidates": settings.retrieval_candidates,
                 "upload_modes": ["pdf", "txt", "md"],
@@ -411,8 +417,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) from exc
         out = _document_out(document, duplicate=duplicate)
         if not duplicate and not wait and document.get("status") == "queued":
-            background_tasks.add_task(state.ingestion.index_document, document["id"])
+            background_tasks.add_task(index_and_persist, document["id"])
             return JSONResponse(status_code=202, content=out.model_dump())
+        if not duplicate:
+            state.autosave_snapshot()
         return out
 
     @app.delete("/api/documents/{document_id}", tags=["documents"])
@@ -421,6 +429,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         mutable_document(document_id, request)
         if not state.ingestion.delete(document_id):
             raise HTTPException(status_code=404, detail="Document not found.")
+        state.autosave_snapshot()
         return {"deleted": True, "document_id": document_id}
 
     @app.post("/api/documents/{document_id}/reindex", response_model=DocumentOut, tags=["documents"])
@@ -434,9 +443,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         document = mutable_document(document_id, request)
         if wait:
             state.ingestion.reindex(document_id, sync=True)
+            state.autosave_snapshot()
         else:
             state.ingestion.reindex(document_id, sync=False)
-            background_tasks.add_task(state.ingestion.index_document, document_id)
+            background_tasks.add_task(index_and_persist, document_id)
         return _document_out(state.db.get_document(document_id) or document)
 
     @app.get(
@@ -540,6 +550,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not _is_admin(request, settings):
             raise HTTPException(status_code=403, detail="Admin token missing or invalid.")
         state.ingestion.rebuild_all()
+        state.autosave_snapshot()
         return {"rebuilt": True, "chunks": state.db.counts()["chunks"]}
 
     @app.post("/api/admin/gc", tags=["system"])
@@ -548,6 +559,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not _is_admin(request, settings):
             raise HTTPException(status_code=403, detail="Admin token missing or invalid.")
         result = state.ingestion.garbage_collect()
+        state.autosave_snapshot()
         return {"collected": True, **result, "chunks": state.db.counts()["chunks"]}
 
     @app.get("/api/admin/snapshot", tags=["system"])
@@ -572,6 +584,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             result = state.import_snapshot(payload)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        state.autosave_snapshot()
         return {"restored": True, **result, "chunks": state.db.counts()["chunks"]}
 
     # ------------------------------------------------------------- SPA static

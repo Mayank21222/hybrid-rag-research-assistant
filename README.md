@@ -126,7 +126,7 @@ backend/
     ingestion.py     upload, dedupe, reindex, delete
     db.py            SQLite schema and queries
     embeddings.py    Sentence Transformers, FastEmbed, Gemini, hashing
-  tests/             38 automated tests + 2 live smoke tests
+  tests/             40 automated tests + 2 live smoke tests
 frontend/tests/      5 Playwright UI tests (mocked API, no backend needed)
   evaluation/        golden set (48 questions), runner, results
   data/demo_docs/    14 synthetic public documents
@@ -234,8 +234,8 @@ The public instance runs on **Vercel** as one Python Function (FastAPI), with th
 - **Backend:** the FastAPI app is exported as a single Vercel Function through `[tool.vercel] entrypoint = "backend.app.main:app"`. The bundle is **487 MB** (Vercel's Python limit is 500 MB), with 2 GB memory and a 300 s maximum duration on Fluid compute.
 - **Inference:** answer generation uses **Gemini** (`gemini-3.5-flash-lite`) with a verified-citation response schema; retrieval embeddings run locally in the function. Nothing depends on a laptop or a local Ollama instance. Gemini free-tier limits or malformed model output fall back to the labelled extractive path.
 - **Embeddings:** the function uses **FastEmbed** — the same `BAAI/bge-small-en-v1.5` weights through ONNX Runtime — because PyTorch pushed the bundle to 5.8 GB. Measured idle RSS: **283 MB**.
-- **Reranker:** disabled in the deployment; the UI reports this and the fourth mode falls back to the calibrated blend. Local runs and the evaluation table above use the real cross-encoder.
-- **Persistence:** Vercel Functions have **no persistent disk**. SQLite, ChromaDB and the model cache live in `/tmp`, which is lost when the instance is replaced. The demo corpus is seeded on first boot, so the public demo always recovers; uploaded documents do not. The app now ships an explicit durability path instead of only documenting the gap: `GET /api/admin/snapshot` exports documents and chunks as portable JSON, `POST /api/admin/snapshot` restores it and rebuilds the vectors, and `SNAPSHOT_PATH` restores automatically when the database is empty (useful on a host with a mounted volume). A fully automatic multi-instance store still needs an external service (Neon/Turso for metadata, Qdrant Cloud for vectors, Vercel Blob for uploads) and an account there.
+- **Reranker:** enabled in the deployment through FastEmbed's ONNX runtime, running the same `ms-marco-MiniLM-L-6-v2` cross-encoder as the local PyTorch profile. The fourth mode is the real operation now, not a score blend; it adds roughly 1.9 s on the live instance.
+- **Persistence:** Vercel Functions have **no persistent disk**. SQLite, ChromaDB and the model cache live in `/tmp`, which is lost when the instance is replaced. The demo corpus is seeded on first boot, so the public demo always recovers; uploaded documents do not. The app now ships an explicit durability path instead of only documenting the gap: `GET /api/admin/snapshot` exports documents and chunks as portable JSON, `POST /api/admin/snapshot` restores it and rebuilds the vectors, and `SNAPSHOT_PATH` restores automatically when the database is empty (useful on a host with a mounted volume). When `SNAPSHOT_PATH` is set, every upload, delete, re-index and GC pass rewrites it too, so a mounted volume survives a restart without a manual export. A fully automatic multi-instance store still needs an external service (Neon/Turso for metadata, Qdrant Cloud for vectors, Vercel Blob for uploads) and an account there.
 
 ### Environment variables
 
@@ -249,7 +249,7 @@ The public instance runs on **Vercel** as one Python Function (FastAPI), with th
 | `FASTEMBED_CACHE_DIR` | `/tmp/fastembed` | writable model cache (Vercel's `$HOME` is read-only) |
 | `HF_HOME` | `/tmp/hf` | writable Hugging Face cache |
 | `XDG_CACHE_HOME` | `/tmp/cache` | writable XDG cache |
-| `ENABLE_RERANKER` | `false` | bundle and latency headroom |
+| `ENABLE_RERANKER` | `true` | real cross-encoder through FastEmbed's ONNX runtime |
 | `LLM_PROVIDER` | `gemini` | generated answers, with extractive fallback |
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | verified against the key's model list |
 | `GEMINI_API_KEY` | Vercel sensitive secret | never committed, never sent to the browser |
@@ -261,7 +261,7 @@ The public instance runs on **Vercel** as one Python Function (FastAPI), with th
 
 ### Corpus snapshot and maintenance
 
-On a host with a mounted volume, set `SNAPSHOT_PATH` and the corpus is restored at startup whenever the database is empty. On Vercel the admin export is the durability path, because the function has no disk to keep it on:
+On a host with a mounted volume, set `SNAPSHOT_PATH` and the corpus is restored at startup whenever the database is empty; every mutation rewrites the file, so the volume stays current without a manual export. On Vercel the admin export is the durability path, because the function has no disk to keep it on:
 
 ```bash
 # before a redeploy (requires ADMIN_TOKEN to be configured)
@@ -303,7 +303,7 @@ Trade-offs I accepted deliberately:
 - **Serverless vs always-on:** the function can be recycled; `/tmp` and the index go with it. Warm answers take ~0.37 s; a fresh instance re-downloads the ONNX weights and re-embeds the demo corpus, so the first request is slower. An admin snapshot export/import is the documented way to carry a corpus across a redeploy, and `SNAPSHOT_PATH` automates it wherever a disk is available.
 - **Per-instance limits by default:** shared counters need Redis, and configuring Redis means an account on a Redis provider. The code supports it (`REDIS_URL`) and falls back to memory on any error; the public demo runs the memory fallback.
 - **FastEmbed vs PyTorch in production:** ONNX keeps the bundle at 487 MB instead of 5.8 GB, at the cost of a different runtime from local evaluation. The weights are the same model.
-- **Reranker off in the deployment:** precision loss on the fourth mode, visible in the UI.
+- **Reranker on in the deployment:** the fourth mode now runs the real cross-encoder through ONNX (~1.9 s per request on the live instance); the trade-off between precision and latency is visible in the per-request timings.
 - **Generated answers with a fallback:** Gemini runs on its free tier, so a rate limit or a refusal to emit the citation schema falls back to the labelled extractive answer. Generated answers add ~1.8 s.
 - **SQLite + Chroma in `/tmp`:** right for a demo, not for durable multi-instance storage. Startup GC keeps the ephemeral store from accumulating dead rows and vectors, and the snapshot endpoints give a manual durability escape hatch.
 
@@ -326,7 +326,7 @@ A fifth defect was introduced by the session-scoped deduplication change itself.
 - **No durable persistence on Vercel Free:** uploaded documents and the index do not survive a restart or redeploy; the demo corpus is reseeded. Mitigated, not solved: `SNAPSHOT_PATH` + the admin export/import endpoints let you carry the corpus across a redeploy, but the automatic fix is an external metadata/vector store.
 - Demo corpus is **synthetic**; metrics are on that corpus, not on external documents.
 - **Cold start:** a new function instance downloads the ONNX weights (~90 MB) and re-embeds 14 documents; the first request after a fresh deployment measured **11.8 s**. The retrieval stack starts on the first API call instead of in a startup hook, the shell is edge-cached, and a scheduled warm-up workflow plus `scripts/warm_deployment.sh` move the init off the visitor's path. The delay is reduced, not eliminated: an instance that Vercel has recycled still warms on its next request, so the UI paints immediately and shows `Connecting` while the indexes are rebuilt.
-- **Reranker disabled** in the public deployment; enabled locally. The FastEmbed + PyTorch cross-encoder combination is deliberately not exercised in production.
+- **Cold-start reranker download:** the first `hybrid_rerank` request on a fresh instance also downloads the 87 MB ONNX cross-encoder; `scripts/warm_deployment.sh` and the warm workflow now exercise it so a visitor does not pay that cost.
 - **Gemini free-tier limits:** transport/rate-limit failures or malformed citation JSON trigger the labelled extractive fallback; an explicit model verdict that the context is insufficient triggers abstention, not a guessed extractive answer. Generated answers add ~1.8 s of latency.
 - **No OCR:** image-only PDFs are rejected with an explicit "needs OCR / no text layer" status rather than silently producing empty chunks.
 - **Uploads:** accepted uploads are private to the browser session, but still ephemeral on Vercel. A 202 response is followed by background indexing; if the instance is recycled between the response and the task, startup recovery retries the queued document on the next instance, and the UI's Retry action now re-indexes synchronously inside a request so it reliably finishes. Because requests may be routed to a different instance, an upload can be absent from search/delete entirely, not only after a formal restart. A durable demo needs an external metadata/vector store.

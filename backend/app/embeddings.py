@@ -207,17 +207,78 @@ class Embedder:
 
 
 class Reranker:
-    """Optional cross-encoder reranker with an honest fallback."""
+    """Cross-encoder reranker with two runtimes for the same model.
+
+    The local and evaluation profiles use Sentence Transformers (PyTorch). The
+    serverless profile cannot ship PyTorch, so there the same MiniLM cross
+    encoder runs through FastEmbed's ONNX runtime. Keeping the real
+    cross-encoder in both places means the fourth retrieval mode is the same
+    operation everywhere, not a score blend in production.
+
+    If neither runtime can load the model the caller keeps the deterministic
+    blend and says so in the response notes.
+    """
 
     def __init__(self, settings: Settings):
         self.settings = settings
         self._model = None
+        self._backend: str | None = None
         self._failed = False
         self._lock = threading.Lock()
+        # Try the runtime that matches the embedding profile first: a serverless
+        # install has no PyTorch, and a local install already has it loaded.
+        self._preferred = (
+            "fastembed"
+            if settings.embedding_provider == "fastembed"
+            else "sentence_transformers"
+        )
+
+    @property
+    def backend(self) -> str | None:
+        return self._backend
+
+    @property
+    def runtime(self) -> str:
+        """The runtime this profile will try first, before any model load."""
+        return "onnx" if self._preferred == "fastembed" else "torch"
+
+    @property
+    def model_name(self) -> str:
+        if self._preferred == "fastembed":
+            return self.settings.fastembed_reranker_model
+        return self.settings.reranker_model
 
     @property
     def available(self) -> bool:
         return self.settings.enable_reranker and not self._failed
+
+    def _load_fastembed(self):
+        try:
+            from fastembed.rerank.cross_encoder import TextCrossEncoder
+        except ImportError:  # pragma: no cover - profile without fastembed
+            return None
+        cache_dir = self.settings.fastembed_cache_dir or (
+            self.settings.resolved_chroma_dir.parent / "fastembed"
+        )
+        Path(cache_dir).mkdir(parents=True, exist_ok=True)
+        try:
+            return TextCrossEncoder(
+                model_name=self.settings.fastembed_reranker_model,
+                cache_dir=str(cache_dir),
+            )
+        except Exception:  # pragma: no cover - download/model failure path
+            return None
+
+    def _load_torch(self):
+        try:
+            from sentence_transformers import CrossEncoder
+
+            return CrossEncoder(
+                self.settings.reranker_model,
+                device=self.settings.embedding_device,
+            )
+        except Exception:  # pragma: no cover - profile without PyTorch
+            return None
 
     def _load(self):
         if self._model is not None or self._failed:
@@ -225,17 +286,19 @@ class Reranker:
         with self._lock:
             if self._model is not None or self._failed:
                 return self._model
-            try:
-                from sentence_transformers import CrossEncoder
-
-                self._model = CrossEncoder(
-                    self.settings.reranker_model,
-                    device=self.settings.embedding_device,
-                )
-            except Exception:
-                self._failed = True
-                self._model = None
-            return self._model
+            order = (
+                [("fastembed", self._load_fastembed), ("sentence_transformers", self._load_torch)]
+                if self._preferred == "fastembed"
+                else [("sentence_transformers", self._load_torch), ("fastembed", self._load_fastembed)]
+            )
+            for backend, loader in order:
+                model = loader()
+                if model is not None:
+                    self._model = model
+                    self._backend = backend
+                    return model
+            self._failed = True
+            return None
 
     def score(self, query: str, texts: list[str]) -> list[float] | None:
         if not self.settings.enable_reranker or not texts:
@@ -244,8 +307,12 @@ class Reranker:
         if model is None:
             return None
         try:
-            pairs = [(query, text) for text in texts]
-            scores = model.predict(pairs, show_progress_bar=False)
+            if self._backend == "fastembed":
+                scores = list(model.rerank(query, texts))
+            else:
+                scores = model.predict(
+                    [(query, text) for text in texts], show_progress_bar=False
+                )
             return [float(score) for score in np.asarray(scores).reshape(-1)]
         except Exception:
             self._failed = True

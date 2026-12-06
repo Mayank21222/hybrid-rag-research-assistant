@@ -11,6 +11,9 @@ pypdf>=5.0,<7.0
 numpy>=1.26,<2.3
 bm25s>=0.2.13,<0.3
 chromadb>=0.6,<1.2
-fastembed>=0.4,<0.8
+# 0.7 is the first line this project tests that includes
+# ``fastembed.rerank.cross_encoder``; without it the fourth retrieval mode can
+# only fall back to a score blend in the PyTorch-free profile.
+fastembed>=0.7,<0.8
 # Optional shared rate-limit backend; the app falls back to memory if absent.
 redis>=5.0,<7.0

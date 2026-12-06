@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from pathlib import Path
 
@@ -45,6 +46,8 @@ class RAGState:
         self.answerer = AnswerGenerator(settings, self.db, self.retriever)
         self.startup_notes: list[str] = []
         self.gc_result: dict[str, int] = {}
+        # Serialises snapshot writes from concurrent uploads.
+        self._snapshot_lock = threading.Lock()
         self._restore_snapshot_if_empty()
         self._prepare()
 
@@ -121,6 +124,23 @@ class RAGState:
             )
         except Exception as exc:
             self.startup_notes.append(f"Snapshot restore failed: {exc}")
+
+    def autosave_snapshot(self) -> None:
+        """Keep ``SNAPSHOT_PATH`` current after the corpus changes.
+
+        Restore only reads the file when the database is empty, so without
+        this a host with a mounted volume still lost every upload on restart
+        unless the operator remembered to export first. Writes the whole
+        corpus (documents plus chunks, no vectors); a failure is recorded in
+        the startup notes instead of failing the request that triggered it.
+        """
+        if not self.settings.snapshot_path:
+            return
+        try:
+            with self._snapshot_lock:
+                self.export_snapshot()
+        except Exception as exc:
+            self.startup_notes.append(f"Snapshot autosave failed: {exc}")
 
     def export_snapshot(self, write_to_disk: bool = True) -> dict:
         snapshot = self.db.export_snapshot()

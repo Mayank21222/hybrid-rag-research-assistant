@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import pytest
+from app.config import Settings
+from app.embeddings import Reranker
 from app.extractors import chunk_document, extract_document
 from app.ingestion import IngestionError
 from app.retrieval import reciprocal_rank_fusion
@@ -87,6 +89,37 @@ def test_bm25_dense_and_hybrid_retrieval(state):
         assert result.results
         assert result.results[0].document_title == "TS-999 Datasheet"
         assert result.timings_ms["total_ms"] >= 0
+
+
+def test_reranker_uses_the_runtime_matching_the_embeddings(tmp_path):
+    """The serverless profile must rerank with the ONNX cross-encoder.
+
+    It is the same ms-marco MiniLM model as the PyTorch profile, so the fourth
+    mode means the same operation in both places instead of a fallback blend.
+    """
+    onnx_settings = Settings(
+        data_dir=tmp_path, embedding_provider="fastembed", demo_seed=False
+    )
+    onnx_reranker = Reranker(onnx_settings)
+    assert onnx_reranker.runtime == "onnx"
+    assert onnx_reranker.model_name == "Xenova/ms-marco-MiniLM-L-6-v2"
+
+    torch_settings = Settings(
+        data_dir=tmp_path, embedding_provider="sentence_transformers", demo_seed=False
+    )
+    torch_reranker = Reranker(torch_settings)
+    assert torch_reranker.runtime == "torch"
+    assert torch_reranker.model_name == "cross-encoder/ms-marco-MiniLM-L-6-v2"
+
+    disabled = Reranker(
+        Settings(
+            data_dir=tmp_path,
+            embedding_provider="fastembed",
+            demo_seed=False,
+            enable_reranker=False,
+        )
+    )
+    assert disabled.score("detection range", ["900 metres"]) is None
 
 
 def test_exact_identifier_search_beats_unrelated_chunks(state):
