@@ -215,7 +215,7 @@ cd frontend && npm run typecheck && npm run build
 The public instance runs on **Vercel** as one Python Function (FastAPI), with the built React SPA served from the same project.
 
 - **Frontend:** the React SPA is built, committed and promoted to Vercel's CDN at `/`. API routes are declared before the static mount, so `/api/*` reaches the function while assets are served from the edge.
-- **Backend:** the FastAPI app is exported as a single Vercel Function through `[tool.vercel] entrypoint = "backend.app.main:app"`. The bundle is **486 MB** (Vercel's Python limit is 500 MB), with 2 GB memory and a 300 s maximum duration on Fluid compute.
+- **Backend:** the FastAPI app is exported as a single Vercel Function through `[tool.vercel] entrypoint = "backend.app.main:app"`. The bundle is **487 MB** (Vercel's Python limit is 500 MB), with 2 GB memory and a 300 s maximum duration on Fluid compute.
 - **Inference:** answer generation uses **Gemini** (`gemini-3.5-flash-lite`) with a verified-citation response schema; retrieval embeddings run locally in the function. Nothing depends on a laptop or a local Ollama instance. Gemini free-tier limits or malformed model output fall back to the labelled extractive path.
 - **Embeddings:** the function uses **FastEmbed** — the same `BAAI/bge-small-en-v1.5` weights through ONNX Runtime — because PyTorch pushed the bundle to 5.8 GB. Measured idle RSS: **283 MB**.
 - **Reranker:** disabled in the deployment; the UI reports this and the fourth mode falls back to the calibrated blend. Local runs and the evaluation table above use the real cross-encoder.
@@ -237,7 +237,7 @@ The public instance runs on **Vercel** as one Python Function (FastAPI), with th
 | `LLM_PROVIDER` | `gemini` | generated answers, with extractive fallback |
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | verified against the key's model list |
 | `GEMINI_API_KEY` | Vercel sensitive secret | never committed, never sent to the browser |
-| `ADMIN_TOKEN` | optional sensitive secret | unlocks demo-document deletion, re-index and `/api/admin/rebuild` |
+| `ADMIN_TOKEN` | Vercel sensitive secret | unlocks demo-document deletion, re-index, `/api/admin/rebuild`, GC and the snapshot export/import |
 | `ALLOWED_ORIGINS` | `*` | public no-login demo |
 | `REDIS_URL` | unset | when set, rate-limit counters are shared across instances |
 | `SNAPSHOT_PATH` | unset | optional JSON corpus snapshot, restored when the database is empty |
@@ -262,7 +262,7 @@ curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" \
   https://hybrid-rag-research-assistant.vercel.app/api/admin/gc
 ```
 
-The snapshot stores documents and chunks but not vectors: import recomputes embeddings, so a snapshot survives a change of embedding provider. Admin endpoints return `403` when `ADMIN_TOKEN` is not configured, which is the case for the public demo; the export therefore stays private to whoever holds the token.
+The snapshot stores documents and chunks but not vectors: import recomputes embeddings, so a snapshot survives a change of embedding provider. Every admin route returns `403` without the token, and the live demo holds a random token that is not published, so the whole-corpus export stays private to the operator.
 
 ### Health and error handling
 
@@ -286,7 +286,7 @@ Trade-offs I accepted deliberately:
 
 - **Serverless vs always-on:** the function can be recycled; `/tmp` and the index go with it. Warm answers take ~0.37 s; a fresh instance re-downloads the ONNX weights and re-embeds the demo corpus, so the first request is slower. An admin snapshot export/import is the documented way to carry a corpus across a redeploy, and `SNAPSHOT_PATH` automates it wherever a disk is available.
 - **Per-instance limits by default:** shared counters need Redis, and configuring Redis means an account on a Redis provider. The code supports it (`REDIS_URL`) and falls back to memory on any error; the public demo runs the memory fallback.
-- **FastEmbed vs PyTorch in production:** ONNX keeps the bundle at 486 MB instead of 5.8 GB, at the cost of a different runtime from local evaluation. The weights are the same model.
+- **FastEmbed vs PyTorch in production:** ONNX keeps the bundle at 487 MB instead of 5.8 GB, at the cost of a different runtime from local evaluation. The weights are the same model.
 - **Reranker off in the deployment:** precision loss on the fourth mode, visible in the UI.
 - **Generated answers with a fallback:** Gemini runs on its free tier, so a rate limit or a refusal to emit the citation schema falls back to the labelled extractive answer. Generated answers add ~1.8 s.
 - **SQLite + Chroma in `/tmp`:** right for a demo, not for durable multi-instance storage. Startup GC keeps the ephemeral store from accumulating dead rows and vectors, and the snapshot endpoints give a manual durability escape hatch.
@@ -295,7 +295,7 @@ Trade-offs I accepted deliberately:
 
 **Failure:** the first Vercel deployment installed PyTorch from the backend requirements and failed the build with *"Total bundle size (5777.92 MB) exceeds the maximum function size (500 MB)"*. The same stack would never fit Vercel's Python function limit.
 
-**Fix:** I split the dependency files — `requirements.txt` is now the slim serverless set, `requirements-full.txt` keeps PyTorch for local/evaluation/Docker — and made the deployment use the FastEmbed ONNX provider. The function bundle is **486 MB** and the full test suite still passes.
+**Fix:** I split the dependency files — `requirements.txt` is now the slim serverless set, `requirements-full.txt` keeps PyTorch for local/evaluation/Docker — and made the deployment use the FastEmbed ONNX provider. The function bundle is **487 MB** and the full test suite still passes.
 
 A second failure surfaced after that build succeeded: every request hung because FastEmbed tried to download its weights into Vercel's read-only `$HOME` and retried for minutes (*"I/O error: Read-only file system"*). The fix was to point `FASTEMBED_CACHE_DIR`, `HF_HOME` and `XDG_CACHE_HOME` at `/tmp`, after which the first health check returned in 0.85 s.
 
