@@ -242,6 +242,18 @@ def test_memory_rate_limiter_enforces_its_window():
     assert limiter.allow("client", now=1062.0)
 
 
+def test_upstash_rate_limiter_falls_back_to_memory_on_error():
+    from app.rate_limit import UpstashRateLimiter
+
+    limiter = UpstashRateLimiter(
+        "http://127.0.0.1:1", "token", limit=2, prefix="test"
+    )
+    assert limiter.backend == "upstash"
+    assert limiter.allow("client", now=1000.0)
+    assert limiter.allow("client", now=1001.0)
+    assert not limiter.allow("client", now=1002.0)
+
+
 def test_rate_limiter_falls_back_to_memory_without_redis(settings):
     from app.config import Settings
 

@@ -83,8 +83,18 @@ class Settings(BaseSettings):
     # survive scale-out and instance recycling. Without it the limiter falls
     # back to a pruned in-process window.
     redis_url: str | None = None
-    rate_limit_backend: Literal["auto", "memory", "redis"] = "auto"
+    rate_limit_backend: Literal["auto", "memory", "redis", "upstash"] = "auto"
     redis_timeout_seconds: float = 0.25
+
+    # Upstash serverless Redis (REST). Preferred on Vercel: no TCP connection
+    # and no extra dependency, since calls go through urllib. When both are set
+    # the limiter and the corpus snapshot use Upstash even if REDIS_URL is unset.
+    upstash_redis_rest_url: str | None = None
+    upstash_redis_rest_token: str | None = None
+
+    # Optional OCR for image-only PDFs. When set, a scanned PDF is sent to the
+    # OCR.space API and its text is extracted instead of being rejected.
+    ocr_space_api_key: str | None = None
 
     # Persistence / maintenance
     # Optional JSON snapshot. When set, an empty database restores from it at

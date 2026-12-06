@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import io
+import json
+import os
 import re
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -131,9 +134,20 @@ def _extract_pdf(data: bytes, filename: str) -> ExtractedDocument:
                 )
             )
         if total_chars < 40 or not blocks:
+            api_key = os.getenv("OCR_SPACE_API_KEY")
+            if api_key:
+                ocr_blocks, ocr_pages = _ocr_pdf_with_ocrspace(data, api_key)
+                if ocr_blocks:
+                    notes = [
+                        f"Extracted {len(ocr_blocks)} page(s) with OCR.space because the PDF had no text layer."
+                    ]
+                    return ExtractedDocument(
+                        blocks=ocr_blocks, page_count=ocr_pages, notes=notes
+                    )
             raise ExtractionError(
                 "No extractable text was found. This PDF is probably scanned or image-only. "
-                "OCR is not enabled, so the document was not indexed rather than guessed at."
+                "OCR is not enabled (set OCR_SPACE_API_KEY to enable it), so the document "
+                "was not indexed rather than guessed at."
             )
         notes = [f"Extracted {len(blocks)} of {len(reader.pages)} PDF pages with an embedded text layer."]
         if empty_pages:
@@ -153,6 +167,60 @@ def normalise_pdf_text(text: str) -> str:
     text = re.sub(r"(?<!\n)\n(?!\n)", " ", text)
     text = re.sub(r"[ \t]{2,}", " ", text)
     return text.strip()
+
+
+def _ocr_pdf_with_ocrspace(
+    data: bytes, api_key: str
+) -> tuple[list[ExtractedBlock], int | None]:
+    """OCR a scanned PDF through the OCR.space API.
+
+    Returns (blocks, page_count). An empty list means OCR failed or found nothing.
+    """
+    boundary = "----hybridragocrboundary"
+    body_parts: list[bytes] = []
+    body_parts.append(
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\neng\r\n".encode()
+    )
+    body_parts.append(
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"isOverlayRequired\"\r\n\r\nfalse\r\n".encode()
+    )
+    body_parts.append(
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"document.pdf\"\r\n"
+        f"Content-Type: application/pdf\r\n\r\n".encode() + data + b"\r\n"
+    )
+    body_parts.append(f"--{boundary}--\r\n".encode())
+    body = b"".join(body_parts)
+    request = urllib.request.Request(
+        "https://api.ocr.space/parse/image",
+        data=body,
+        headers={
+            "apikey": api_key,
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            payload = json.loads(response.read())
+    except Exception:
+        return [], None
+    if not isinstance(payload, dict) or payload.get("IsErroredOnProcessing"):
+        return [], None
+    results = payload.get("ParsedResults") or []
+    blocks: list[ExtractedBlock] = []
+    for index, result in enumerate(results, start=1):
+        text = normalise_whitespace(clean_text(result.get("ParsedText") or ""))
+        if len(text) < 20:
+            continue
+        blocks.append(
+            ExtractedBlock(
+                text=text,
+                page=index,
+                section=f"Page {index}",
+            )
+        )
+    page_count = len(results) if results else None
+    return blocks, page_count
 
 
 def _guess_pdf_section(text: str, page: int) -> str:
