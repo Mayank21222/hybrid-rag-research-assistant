@@ -5,6 +5,7 @@ import ipaddress
 import logging
 import re
 import secrets
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -180,6 +181,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return response
 
+    @app.middleware("http")
+    async def cache_policy(request: Request, call_next):
+        """Make the shell and its hashed assets cacheable at Vercel's edge.
+
+        Without this the function serves every asset with the default
+        ``max-age=0, must-revalidate``, so a page load waits on the Python
+        function (and its cold start) before anything can paint. Session-scoped
+        API responses are explicitly private so the edge can never replay one
+        visitor's corpus counts to another.
+        """
+        response = await call_next(request)
+        path = request.url.path
+        if response.status_code >= 400:
+            return response
+        if path.startswith("/assets/"):
+            # Content-hashed filenames: safe to cache for a year, no revalidation.
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            response.headers["Vercel-CDN-Cache-Control"] = (
+                "public, max-age=31536000, immutable"
+            )
+        elif path == "/" or path.endswith(".html"):
+            # Always revalidate the shell in the browser, but serve it from the
+            # edge between deploys so a cold function does not block first paint.
+            response.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
+            response.headers["Vercel-CDN-Cache-Control"] = (
+                "public, s-maxage=60, stale-while-revalidate=300"
+            )
+        elif path.startswith("/api/"):
+            # Health, stats, demo, documents, search, ask and the admin routes
+            # all depend on the caller or on live state. They also carry the
+            # session cookie, so the edge must never replay one response to
+            # another visitor.
+            response.headers["Cache-Control"] = "private, no-store"
+        return response
+
     @app.exception_handler(ExtractionError)
     async def extraction_error_handler(_: Request, exc: ExtractionError):
         return JSONResponse(
@@ -194,12 +230,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={"detail": str(exc), "code": "retrieval_unavailable"},
         )
 
-    @app.on_event("startup")
-    def startup() -> None:
-        app.state.rag = RAGState(settings)
+    state_lock = threading.Lock()
+
+    def rag_state() -> RAGState:
+        """Build the retrieval stack on first use, not before the first byte.
+
+        Chroma, the embedding model and the demo index take seconds to start
+        on a cold serverless instance. Creating them in a startup hook blocked
+        even the static shell, so the browser showed nothing until the whole
+        stack was ready. Here the HTML and assets are served immediately and
+        the first API call pays the initialisation cost once.
+        """
+        state = getattr(app.state, "rag", None)
+        if state is not None:
+            return state
+        with state_lock:
+            state = getattr(app.state, "rag", None)
+            if state is None:
+                state = RAGState(settings)
+                app.state.rag = state
+        return state
 
     def readable_document(document_id: str, request: Request) -> dict[str, Any]:
-        state: RAGState = app.state.rag
+        state = rag_state()
         document = state.db.get_document(document_id)
         if not document:
             raise HTTPException(status_code=404, detail="Document not found.")
@@ -224,11 +277,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ------------------------------------------------------------------ meta
     @app.get("/api/health", response_model=HealthResponse, tags=["system"])
     def health() -> dict[str, Any]:
-        return app.state.rag.health()
+        return rag_state().health()
 
     @app.get("/api/config", tags=["system"])
     def config() -> dict[str, Any]:
-        state: RAGState = app.state.rag
+        state = rag_state()
         public = settings.public_config()
         public.update(
             {
@@ -248,7 +301,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/stats", response_model=StatsResponse, tags=["system"])
     def stats(request: Request) -> dict[str, Any]:
-        state: RAGState = app.state.rag
+        state = rag_state()
         # Match the document list: demo corpus + this session's uploads.
         counts = state.db.counts(
             owner_token=None
@@ -293,7 +346,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/demo", response_model=DemoInfoResponse, tags=["demo"])
     def demo_info(request: Request) -> dict[str, Any]:
-        state: RAGState = app.state.rag
+        state = rag_state()
         # Keep the count consistent with /api/documents and /api/stats.
         counts = state.db.counts(
             owner_token=None
@@ -311,7 +364,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # --------------------------------------------------------------- documents
     @app.get("/api/documents", response_model=DocumentListResponse, tags=["documents"])
     def list_documents(request: Request) -> dict[str, Any]:
-        state: RAGState = app.state.rag
+        state = rag_state()
         documents = state.db.list_documents()
         if not _is_admin(request, settings):
             documents = [
@@ -335,7 +388,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         chunk_overlap: int | None = Form(None),
         wait: bool = Form(False),
     ):
-        state: RAGState = app.state.rag
+        state = rag_state()
         data = file.file.read()
         try:
             document, duplicate = state.ingestion.ingest_upload(
@@ -363,7 +416,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.delete("/api/documents/{document_id}", tags=["documents"])
     def delete_document(document_id: str, request: Request) -> dict[str, Any]:
-        state: RAGState = app.state.rag
+        state = rag_state()
         mutable_document(document_id, request)
         if not state.ingestion.delete(document_id):
             raise HTTPException(status_code=404, detail="Document not found.")
@@ -376,7 +429,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         background_tasks: BackgroundTasks,
         wait: bool = False,
     ):
-        state: RAGState = app.state.rag
+        state = rag_state()
         document = mutable_document(document_id, request)
         if wait:
             state.ingestion.reindex(document_id, sync=True)
@@ -391,7 +444,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tags=["documents"],
     )
     def document_chunks(document_id: str, request: Request) -> dict[str, Any]:
-        state: RAGState = app.state.rag
+        state = rag_state()
         document = readable_document(document_id, request)
         chunks = state.db.list_chunks(document_id)
         return {
@@ -417,7 +470,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ----------------------------------------------------------------- search
     @app.post("/api/search", response_model=SearchResponse, tags=["retrieval"])
     def search(payload: SearchRequest, request: Request) -> SearchResponse:
-        state: RAGState = app.state.rag
+        state = rag_state()
         try:
             return state.retriever.search(
                 payload.query,
@@ -434,7 +487,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/ask", response_model=AnswerResponse, tags=["retrieval"])
     def ask(payload: AskRequest, request: Request) -> AnswerResponse:
-        state: RAGState = app.state.rag
+        state = rag_state()
         question = normalise_whitespace(payload.prompt)
         if not question:
             raise HTTPException(status_code=422, detail="A question is required.")
@@ -457,7 +510,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ------------------------------------------------------------- evaluation
     @app.get("/api/evaluation", response_model=EvaluationResponse, tags=["evaluation"])
     def evaluation() -> dict[str, Any]:
-        state: RAGState = app.state.rag
+        state = rag_state()
         result = state.latest_evaluation()
         if not result:
             return {
@@ -482,7 +535,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ------------------------------------------------------------------ admin
     @app.post("/api/admin/rebuild", tags=["system"])
     def admin_rebuild(request: Request) -> dict[str, Any]:
-        state: RAGState = app.state.rag
+        state = rag_state()
         if not _is_admin(request, settings):
             raise HTTPException(status_code=403, detail="Admin token missing or invalid.")
         state.ingestion.rebuild_all()
@@ -490,7 +543,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/admin/gc", tags=["system"])
     def admin_gc(request: Request) -> dict[str, Any]:
-        state: RAGState = app.state.rag
+        state = rag_state()
         if not _is_admin(request, settings):
             raise HTTPException(status_code=403, detail="Admin token missing or invalid.")
         result = state.ingestion.garbage_collect()
@@ -503,7 +556,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         This is the durability path for ephemeral hosts: download the snapshot,
         then POST it back after a redeploy. Vectors are rebuilt from chunks.
         """
-        state: RAGState = app.state.rag
+        state = rag_state()
         if not _is_admin(request, settings):
             raise HTTPException(status_code=403, detail="Admin token missing or invalid.")
         return state.export_snapshot()
@@ -511,7 +564,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/admin/snapshot", tags=["system"])
     def admin_import_snapshot(payload: dict[str, Any], request: Request) -> dict[str, Any]:
         """Replace the corpus with a previously exported snapshot."""
-        state: RAGState = app.state.rag
+        state = rag_state()
         if not _is_admin(request, settings):
             raise HTTPException(status_code=403, detail="Admin token missing or invalid.")
         try:
