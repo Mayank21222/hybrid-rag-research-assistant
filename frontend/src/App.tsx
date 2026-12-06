@@ -1369,7 +1369,7 @@ function CorpusPage({
         setQueueStalled(true);
         window.clearInterval(timer);
       }
-    }, 1800);
+    }, 1200);
     return () => window.clearInterval(timer);
   }, [processing, load, onStatsUpdate]);
 

@@ -237,7 +237,7 @@ export const api = {
     request<{ documents: DocumentOut[]; total: number }>(
       "/api/documents",
       {},
-      { cacheMs: 5_000, force },
+      { cacheMs: 3_000, force },
     ),
   chunks: (id: string) =>
     request<{ document: DocumentOut; chunks: ChunkOut[]; total: number }>(
