@@ -20,7 +20,12 @@ backend/data/app.db
 backend/data/chroma/
 backend/data/uploads/
 backend/data/hf/
-data/
+backend/data/*
+# The synthetic demo corpus is source, not runtime state: a clean clone must
+# seed the same 14 documents the deployment serves.
+!backend/data/demo_docs/
+!backend/data/demo_docs/**
+/data/
 
 # Secrets
 .env
