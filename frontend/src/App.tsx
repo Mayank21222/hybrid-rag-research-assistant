@@ -1522,7 +1522,13 @@ function CorpusPage({
       await load();
       onStatsUpdate(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Re-index failed.");
+      const msg = err instanceof Error ? err.message : "Re-index failed.";
+      if (/not found/i.test(msg)) {
+        setDocuments((current) => current.filter((item) => item.id !== doc.id));
+        setError(`“${doc.title}” is not available on this server instance. Refresh the page to reset.`);
+      } else {
+        setError(msg);
+      }
     } finally {
       setReindexingId(null);
     }
