@@ -352,7 +352,7 @@ export default function App() {
         {visited.has("evaluation") && (
           <div className="tab-panel" hidden={tab !== "evaluation"}>
             <AppErrorBoundary>
-              <EvaluationPage corpusVersion={stats?.documents} />
+              <EvaluationPage stats={stats} />
             </AppErrorBoundary>
           </div>
         )}
@@ -1925,7 +1925,7 @@ function DocumentCard({
 /* Evaluation page                                                            */
 /* -------------------------------------------------------------------------- */
 
-function EvaluationPage({ corpusVersion }: { corpusVersion?: number }) {
+function EvaluationPage({ stats }: { stats?: Stats | null }) {
   const cachedEvaluation = cachedGet<Evaluation>("/api/evaluation");
   const [evaluation, setEvaluation] = useState<Evaluation | null>(cachedEvaluation ?? null);
   const [loading, setLoading] = useState(!cachedEvaluation);
@@ -1945,7 +1945,7 @@ function EvaluationPage({ corpusVersion }: { corpusVersion?: number }) {
 
   useEffect(() => {
     void load();
-  }, [load, corpusVersion]);
+  }, [load, stats]);
 
   const best = useMemo(() => evaluation?.modes?.find((mode) => mode.mode === (evaluation.best_mode ?? "hybrid_rerank")), [evaluation]);
 
