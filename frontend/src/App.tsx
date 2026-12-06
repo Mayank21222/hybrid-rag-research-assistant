@@ -196,11 +196,19 @@ export default function App() {
             className="icon-button"
             onClick={() => setPanel("endpoints")}
             aria-haspopup="dialog"
+            aria-label="Open API reference"
             title="API reference and documentation"
           >
             <DocsIcon />
           </button>
-          <a className="icon-button" href={gitHubUrl} target="_blank" rel="noreferrer" title="GitHub">
+          <a
+            className="icon-button"
+            href={gitHubUrl}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open the GitHub repository"
+            title="GitHub"
+          >
             <GithubIcon />
           </a>
         </div>
@@ -901,7 +909,12 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
   const [chunkDoc, setChunkDoc] = useState<DocumentOut | null>(null);
   const [chunks, setChunks] = useState<ChunkOut[]>([]);
   const [chunkLoading, setChunkLoading] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<DocumentOut | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [queueStalled, setQueueStalled] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const cancelDeleteRef = useRef<HTMLButtonElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -936,22 +949,85 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
   }, [chunkDoc]);
 
   useEffect(() => {
-    const processing = documents.some((doc) => ["queued", "processing"].includes(doc.status));
-    if (!processing) return;
+    if (!confirmDelete) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !deletingId) {
+        setConfirmDelete(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const dialog = document.querySelector<HTMLElement>(".delete-modal");
+      const focusable = dialog?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable || focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [confirmDelete, deletingId]);
+
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    cancelDeleteRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [confirmDelete]);
+
+  const processing = documents.some((doc) => ["queued", "processing"].includes(doc.status));
+
+  useEffect(() => {
+    if (!processing) {
+      setQueueStalled(false);
+      return;
+    }
+    let ticks = 0;
     const timer = window.setInterval(async () => {
+      ticks += 1;
       const latest = await load();
       onStatsUpdate();
       if (!latest.some((doc) => ["queued", "processing"].includes(doc.status))) {
+        setQueueStalled(false);
+        window.clearInterval(timer);
+        return;
+      }
+      // A serverless instance can be recycled between the 202 and the
+      // background task. Surface that instead of polling forever in silence.
+      if (ticks >= 25) {
+        setQueueStalled(true);
         window.clearInterval(timer);
       }
     }, 1800);
     return () => window.clearInterval(timer);
-  }, [documents, load, onStatsUpdate]);
+  }, [processing, load, onStatsUpdate]);
 
   const handleUpload = async (event: FormEvent) => {
     event.preventDefault();
     if (!file) {
       setError("Choose a PDF, TXT or Markdown file first.");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setError("File is larger than the 15 MB limit.");
+      return;
+    }
+    if (!Number.isFinite(chunkSize) || chunkSize < 200 || chunkSize > 4000) {
+      setError("Chunk size must be between 200 and 4000 characters.");
+      return;
+    }
+    if (!Number.isFinite(chunkOverlap) || chunkOverlap < 0 || chunkOverlap >= chunkSize) {
+      setError("Overlap must be 0 or more and smaller than the chunk size.");
       return;
     }
     setUploading(true);
@@ -982,19 +1058,46 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
     }
   };
 
-  const remove = async (doc: DocumentOut) => {
-    if (!window.confirm(`Delete “${doc.title}” and its chunks?`)) return;
+  const requestDelete = (doc: DocumentOut) => {
+    if (doc.is_demo) {
+      setMessage(null);
+      setError("Demo documents are read-only. Upload your own file to delete it.");
+      return;
+    }
+    setMessage(null);
+    setError(null);
+    setDeleteError(null);
+    setConfirmDelete(doc);
+  };
+
+  const remove = async () => {
+    if (!confirmDelete) return;
+    const doc = confirmDelete;
+    setDeletingId(doc.id);
+    setDeleteError(null);
     try {
       await api.deleteDocument(doc.id);
+      setDocuments((current) => current.filter((item) => item.id !== doc.id));
+      if (chunkDoc?.id === doc.id) setChunkDoc(null);
+      setConfirmDelete(null);
       setMessage(`Deleted “${doc.title}”.`);
       await load();
       onStatsUpdate();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed.");
+      setDeleteError(err instanceof Error ? err.message : "Delete failed.");
+    } finally {
+      setDeletingId(null);
     }
   };
 
   const reindex = async (doc: DocumentOut) => {
+    if (doc.status === "queued" || doc.status === "processing") {
+      setMessage(null);
+      setError("This document is still indexing. Wait for it to finish before re-indexing.");
+      return;
+    }
+    setMessage(null);
+    setError(null);
     try {
       await api.reindex(doc.id);
       setMessage(`Re-index queued for “${doc.title}”.`);
@@ -1006,12 +1109,16 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
   };
 
   const openChunks = async (doc: DocumentOut) => {
+    setMessage(null);
+    setError(null);
+    setChunks([]);
     setChunkDoc(doc);
     setChunkLoading(true);
     try {
       const result = await api.chunks(doc.id);
       setChunks(result.chunks);
     } catch (err) {
+      setChunkDoc(null);
       setError(err instanceof Error ? err.message : "Could not load chunks.");
     } finally {
       setChunkLoading(false);
@@ -1091,7 +1198,7 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
               <input type="number" min={0} max={1000} step={10} value={chunkOverlap} onChange={(event) => setChunkOverlap(Number(event.target.value))} />
             </label>
           </div>
-          <button className="primary-button full" type="submit" disabled={uploading}>
+          <button className="primary-button full" type="submit" disabled={uploading || !file}>
             <UploadIcon width={16} height={16} />
             {uploading ? "Queueing…" : "Upload and index"}
           </button>
@@ -1108,18 +1215,31 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
               <span className="mono small">INDEXED COLLECTION</span>
               <h2>Documents</h2>
             </div>
-            <button className="icon-text-button" onClick={() => load()}>
-              <RefreshIcon width={15} height={15} /> Refresh
+            <button className="icon-text-button" onClick={() => load()} disabled={loading}>
+              <RefreshIcon width={15} height={15} /> {loading ? "Refreshing…" : "Refresh"}
             </button>
           </div>
-          {message && <div className="inline-message success">{message}</div>}
-          {error && <div className="inline-message error">{error}</div>}
+          {message && <div className="inline-message success" role="status" aria-live="polite">{message}</div>}
+          {error && <div className="inline-message error" role="alert">{error}</div>}
+          {queueStalled && (
+            <div className="inline-message warn" role="status">
+              Indexing is taking longer than expected. The host may have recycled the worker —
+              use <strong>Refresh</strong>, or delete and re-upload the file.
+            </div>
+          )}
           {loading ? (
             <div className="skeleton-list">{[1, 2, 3].map((item) => <div key={item} className="skeleton-row" />)}</div>
           ) : (
             <div className="document-list">
               {documents.map((doc) => (
-                <DocumentCard key={doc.id} doc={doc} onDelete={remove} onReindex={reindex} onChunks={openChunks} />
+                <DocumentCard
+                  key={doc.id}
+                  doc={doc}
+                  deleting={deletingId === doc.id}
+                  onDelete={requestDelete}
+                  onReindex={reindex}
+                  onChunks={openChunks}
+                />
               ))}
               {documents.length === 0 && (
                 <div className="empty-state small">
@@ -1174,23 +1294,86 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
           </div>
         </div>
       )}
+
+      {confirmDelete && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            if (!deletingId) setConfirmDelete(null);
+          }}
+        >
+          <div
+            className="modal delete-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-modal-title"
+            aria-describedby="delete-modal-description"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-head">
+              <div>
+                <span className="mono small">DELETE DOCUMENT</span>
+                <h2 id="delete-modal-title">Remove “{confirmDelete.title}”?</h2>
+              </div>
+              <button
+                className="icon-button"
+                aria-label="Close delete dialog"
+                onClick={() => setConfirmDelete(null)}
+                disabled={Boolean(deletingId)}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+            <p id="delete-modal-description" className="delete-warning">
+              This permanently removes the document, its{" "}
+              <strong>{confirmDelete.chunk_count} chunk{confirmDelete.chunk_count === 1 ? "" : "s"}</strong>,
+              and its vectors from the index. This cannot be undone.
+            </p>
+            {deleteError && (
+              <div className="inline-message error" role="alert">{deleteError}</div>
+            )}
+            <div className="modal-actions">
+              <button
+                ref={cancelDeleteRef}
+                className="secondary-button"
+                onClick={() => setConfirmDelete(null)}
+                disabled={Boolean(deletingId)}
+              >
+                Cancel
+              </button>
+              <button
+                className="danger-button"
+                onClick={remove}
+                disabled={Boolean(deletingId)}
+                aria-busy={Boolean(deletingId)}
+              >
+                <TrashIcon width={15} height={15} />
+                {deletingId ? "Deleting…" : "Delete document"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
 
 function DocumentCard({
   doc,
+  deleting,
   onDelete,
   onReindex,
   onChunks,
 }: {
   doc: DocumentOut;
+  deleting: boolean;
   onDelete: (doc: DocumentOut) => void;
   onReindex: (doc: DocumentOut) => void;
   onChunks: (doc: DocumentOut) => void;
 }) {
+  const busy = doc.status === "queued" || doc.status === "processing";
   return (
-    <article className="document-card">
+    <article className={`document-card ${deleting ? "deleting" : ""}`} aria-busy={deleting}>
       <div className="document-icon"><FileIcon width={18} height={18} /><span>{doc.file_type.toUpperCase()}</span></div>
       <div className="document-main">
         <div className="document-title-row">
@@ -1205,16 +1388,56 @@ function DocumentCard({
           {doc.page_count ? <span>{doc.page_count} pages</span> : null}
           <span>{formatDate(doc.created_at)}</span>
         </div>
+        {deleting && <p className="document-deleting" role="status">Deleting document and its chunks…</p>}
         {doc.status === "processing" && (
           <div className="progress-track"><span style={{ width: `${doc.progress}%` }} /></div>
         )}
-        {doc.error && <p className="document-error">{doc.error}</p>}
+        {doc.error && (
+          <div className="document-error-row">
+            <p className="document-error">{doc.error}</p>
+            <button className="link-button" onClick={() => onReindex(doc)} disabled={deleting}>
+              Retry indexing
+            </button>
+          </div>
+        )}
         {doc.extraction_notes && <p className="document-note">{doc.extraction_notes}</p>}
       </div>
       <div className="document-actions">
-        <button className="icon-button small" title="View chunks" onClick={() => onChunks(doc)}><LayersIcon width={15} height={15} /></button>
-        <button className="icon-button small" title="Re-index" onClick={() => onReindex(doc)}><RefreshIcon width={15} height={15} /></button>
-        <button className="icon-button small danger" title="Delete" onClick={() => onDelete(doc)}><TrashIcon width={15} height={15} /></button>
+        <button
+          className="icon-button small"
+          title="View chunks"
+          aria-label="View chunks"
+          onClick={() => onChunks(doc)}
+          disabled={deleting}
+        >
+          <LayersIcon width={15} height={15} />
+        </button>
+        <button
+          className="icon-button small"
+          title={
+            busy
+              ? "Wait for indexing to finish before re-indexing"
+              : doc.status === "failed"
+                ? "Retry indexing"
+                : "Re-index"
+          }
+          aria-label={doc.status === "failed" ? "Retry indexing" : "Re-index document"}
+          onClick={() => onReindex(doc)}
+          disabled={busy || deleting}
+        >
+          <RefreshIcon width={15} height={15} />
+        </button>
+        {!doc.is_demo && (
+          <button
+            className="icon-button small danger"
+            title="Delete"
+            aria-label="Delete document"
+            onClick={() => onDelete(doc)}
+            disabled={deleting}
+          >
+            <TrashIcon width={15} height={15} />
+          </button>
+        )}
       </div>
     </article>
   );

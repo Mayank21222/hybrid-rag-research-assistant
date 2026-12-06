@@ -1972,9 +1972,14 @@ p {
     transform var(--dur-fast) var(--ease-spring);
 }
 
-.icon-text-button:hover {
+.icon-text-button:hover:not(:disabled) {
   color: var(--ink);
   border-color: var(--line-strong);
+}
+
+.icon-text-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .inline-message {
@@ -1994,6 +1999,12 @@ p {
   color: var(--red);
   background: var(--red-soft);
   border: 1px solid rgba(255, 154, 138, 0.2);
+}
+
+.inline-message.warn {
+  color: var(--amber);
+  background: var(--amber-soft);
+  border: 1px solid rgba(242, 200, 121, 0.2);
 }
 
 .document-list {
@@ -2047,6 +2058,8 @@ p {
 .document-title-row strong {
   font-size: 13.5px;
   line-height: 1.35;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .status-badge {
@@ -2065,6 +2078,23 @@ p {
 .status-badge.queued { color: var(--amber); border-color: rgba(242, 200, 121, 0.28); background: var(--amber-soft); }
 .status-badge.failed { color: var(--red); border-color: rgba(255, 154, 138, 0.28); background: var(--red-soft); }
 
+.status-badge.queued::before,
+.status-badge.processing::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: status-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes status-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
 .document-meta {
   display: flex;
   flex-wrap: wrap;
@@ -2075,10 +2105,38 @@ p {
   color: var(--muted-dim);
 }
 
+.document-error-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
 .document-error {
   margin-top: 6px;
   font-size: 11.5px;
   color: var(--red);
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link-button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.link-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .document-note {
@@ -2106,6 +2164,19 @@ p {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.document-card.deleting {
+  opacity: 0.6;
+  border-color: rgba(255, 154, 138, 0.28);
+}
+
+.document-deleting {
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: var(--red);
 }
 
 .skeleton-list {
@@ -2173,6 +2244,67 @@ p {
 .modal-head h2 {
   margin-top: 4px;
   font-size: 20px;
+}
+
+.delete-modal {
+  width: min(470px, 100%);
+}
+
+.delete-warning {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.delete-warning strong {
+  color: var(--ink);
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.danger-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  color: #2a0805;
+  border: 1px solid rgba(255, 154, 138, 0.55);
+  background: linear-gradient(180deg, #ffb4a6, #ff8f7d);
+  box-shadow: 0 8px 22px rgba(255, 110, 90, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 140ms ease, box-shadow 160ms ease, background 160ms ease, opacity 160ms ease;
+}
+
+.danger-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(255, 110, 90, 0.26);
+}
+
+.danger-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.icon-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.icon-button:disabled:hover {
+  background: transparent;
+  color: var(--muted);
 }
 
 .chunk-list {
@@ -2942,6 +3074,21 @@ td strong {
 }
 
 @media (max-width: 520px) {
+  .eyebrow {
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    gap: 8px;
+  }
+
+  .modal-actions {
+    justify-content: stretch;
+  }
+
+  .modal-actions .secondary-button,
+  .modal-actions .danger-button {
+    flex: 1;
+  }
+
   .explain-strip {
     grid-template-columns: 1fr;
   }

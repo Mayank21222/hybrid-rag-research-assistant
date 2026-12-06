@@ -118,7 +118,7 @@ backend/
     ingestion.py     upload, dedupe, reindex, delete
     db.py            SQLite schema and queries
     embeddings.py    Sentence Transformers, FastEmbed, Gemini, hashing
-  tests/             25 automated tests + 2 live smoke tests
+  tests/             29 automated tests + 2 live smoke tests
   evaluation/        golden set (48 questions), runner, results
   data/demo_docs/    14 synthetic public documents
 frontend/            React + Vite SPA (Ask, Corpus, Evaluation, Architecture)

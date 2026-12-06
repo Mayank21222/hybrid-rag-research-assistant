@@ -156,9 +156,52 @@ def tokenize(value: str) -> list[str]:
     return [stem_token(token) for token in raw_tokens(value)]
 
 
+# Common British/American spelling pairs. Without this, BM25 treats "metres"
+# and "meters" as unrelated tokens (and the same is true of other units and
+# inflections), which quietly hurts recall on paraphrased questions.
+SPELLING_ALIASES = {
+    "metre": "meter",
+    "metres": "meters",
+    "kilometre": "kilometer",
+    "kilometres": "kilometers",
+    "centimetre": "centimeter",
+    "centimetres": "centimeters",
+    "millimetre": "millimeter",
+    "millimetres": "millimeters",
+    "litre": "liter",
+    "litres": "liters",
+    "colour": "color",
+    "colours": "colors",
+    "behaviour": "behavior",
+    "behaviours": "behaviors",
+    "favour": "favor",
+    "favourite": "favorite",
+    "honour": "honor",
+    "analyse": "analyze",
+    "analysed": "analyzed",
+    "analysing": "analyzing",
+    "organisation": "organization",
+    "organisations": "organizations",
+    "centre": "center",
+    "centres": "centers",
+    "defence": "defense",
+    "licence": "license",
+    "programme": "program",
+    "programmes": "programs",
+    "catalogue": "catalog",
+    "travelled": "traveled",
+    "travelling": "traveling",
+    "modelling": "modeling",
+    "practise": "practice",
+    "enrolment": "enrollment",
+    "fulfil": "fulfill",
+}
+
+
 def raw_tokens(value: str) -> list[str]:
     value = unicodedata.normalize("NFKC", value or "").lower()
-    return re.findall(r"[a-z]+-\d+(?:-[a-z0-9]+)*|[a-z0-9]+", value)
+    tokens = re.findall(r"[a-z]+-\d+(?:-[a-z0-9]+)*|[a-z0-9]+", value)
+    return [SPELLING_ALIASES.get(token, token) for token in tokens]
 
 
 def stem_token(token: str) -> str:

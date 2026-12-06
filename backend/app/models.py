@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 SearchMode = Literal["bm25", "dense", "hybrid", "hybrid_rerank"]
 
@@ -59,12 +59,30 @@ class SearchRequest(BaseModel):
     rerank: bool | None = None
 
 
-class AskRequest(SearchRequest):
-    question: str | None = None
+class AskRequest(BaseModel):
+    """Ask accepts either ``query`` (the browser/API convention) or ``question``.
+
+    ``query`` used to be required because ``AskRequest`` inherited from
+    ``SearchRequest``, which made the documented ``question`` field unusable on
+    its own. Both are optional here, and at least one non-empty value is
+    required.
+    """
+
+    query: str | None = Field(default=None, max_length=2000)
+    question: str | None = Field(default=None, max_length=2000)
+    mode: SearchMode = "hybrid"
+    top_k: int = Field(default=5, ge=1, le=50)
+    rerank: bool | None = None
+
+    @model_validator(mode="after")
+    def _require_prompt(self) -> AskRequest:
+        if not (self.question or self.query or "").strip():
+            raise ValueError("A non-empty question or query is required.")
+        return self
 
     @property
     def prompt(self) -> str:
-        return self.question or self.query
+        return (self.question or self.query or "").strip()
 
 
 class RetrievalResult(BaseModel):

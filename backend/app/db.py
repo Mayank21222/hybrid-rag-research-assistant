@@ -143,6 +143,30 @@ class Database:
                 ).fetchall()
             return [dict(row) for row in rows]
 
+    def list_chunks_for_documents(
+        self, document_ids: list[str]
+    ) -> list[dict[str, Any]]:
+        """Return chunks for a bounded set of documents.
+
+        Used by exact-identifier matching so a search does not scan every
+        chunk in the database (including other sessions' uploads).
+        """
+        if not document_ids:
+            return []
+        rows: list[Any] = []
+        with self.connection() as conn:
+            for start in range(0, len(document_ids), 500):
+                batch = document_ids[start : start + 500]
+                placeholders = ",".join("?" for _ in batch)
+                rows.extend(
+                    conn.execute(
+                        f"SELECT * FROM chunks WHERE document_id IN ({placeholders}) "
+                        "ORDER BY document_id, chunk_index",
+                        batch,
+                    ).fetchall()
+                )
+        return [dict(row) for row in rows]
+
     def get_chunks_by_ids(self, chunk_ids: list[str]) -> list[dict[str, Any]]:
         if not chunk_ids:
             return []
@@ -154,21 +178,47 @@ class Database:
             by_id = {row["id"]: dict(row) for row in rows}
             return [by_id[cid] for cid in chunk_ids if cid in by_id]
 
-    def counts(self) -> dict[str, int]:
+    def counts(self, owner_token: str | None = None) -> dict[str, int]:
+        """Return corpus counts.
+
+        With ``owner_token`` set, counts are scoped to the public demo corpus
+        plus that session's own uploads, matching ``/api/documents``. With
+        ``None`` the counts are global (used by health/admin views).
+        """
+        scope = ""
+        params: tuple[Any, ...] = ()
+        if owner_token is not None:
+            scope = " WHERE (d.is_demo = 1 OR d.owner_token = ?)"
+            params = (owner_token,)
         with self.connection() as conn:
-            docs = conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
-            indexed = conn.execute(
-                "SELECT COUNT(*) FROM documents WHERE status = 'indexed'"
+            docs = conn.execute(
+                f"SELECT COUNT(*) FROM documents d{scope}", params
             ).fetchone()[0]
-            chunks = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+            indexed = conn.execute(
+                f"SELECT COUNT(*) FROM documents d{scope}"
+                + (" AND" if scope else " WHERE")
+                + " d.status = 'indexed'",
+                params,
+            ).fetchone()[0]
+            chunk_scope = (
+                " WHERE (d.is_demo = 1 OR d.owner_token = ?)" if owner_token is not None else ""
+            )
+            chunks = conn.execute(
+                "SELECT COUNT(*) FROM chunks c JOIN documents d ON d.id = c.document_id"
+                + chunk_scope,
+                params,
+            ).fetchone()[0]
             demo = conn.execute(
                 "SELECT COUNT(*) FROM documents WHERE is_demo = 1"
             ).fetchone()[0]
             total_bytes = conn.execute(
-                "SELECT COALESCE(SUM(size_bytes), 0) FROM documents"
+                f"SELECT COALESCE(SUM(d.size_bytes), 0) FROM documents d{scope}", params
             ).fetchone()[0]
             failed = conn.execute(
-                "SELECT COUNT(*) FROM documents WHERE status = 'failed'"
+                f"SELECT COUNT(*) FROM documents d{scope}"
+                + (" AND" if scope else " WHERE")
+                + " d.status = 'failed'",
+                params,
             ).fetchone()[0]
             return {
                 "documents": docs,

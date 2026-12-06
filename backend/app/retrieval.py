@@ -305,9 +305,7 @@ class Retriever:
             return []
         title_hits: list[str] = []
         body_hits: list[str] = []
-        for chunk in self.db.list_chunks():
-            if chunk["document_id"] not in documents:
-                continue
+        for chunk in self.db.list_chunks_for_documents(list(documents)):
             haystack = chunk["text"].upper()
             if any(identifier in haystack for identifier in identifiers):
                 title = documents[chunk["document_id"]].get("title", "").upper()

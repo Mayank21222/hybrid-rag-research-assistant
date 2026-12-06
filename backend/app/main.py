@@ -265,9 +265,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return public
 
     @app.get("/api/stats", response_model=StatsResponse, tags=["system"])
-    def stats() -> dict[str, Any]:
+    def stats(request: Request) -> dict[str, Any]:
         state: RAGState = app.state.rag
-        counts = state.db.counts()
+        # Match the document list: demo corpus + this session's uploads.
+        counts = state.db.counts(
+            owner_token=None
+            if _is_admin(request, settings)
+            else request.state.session_id
+        )
         latest = state.latest_evaluation()
         summary = None
         if latest:

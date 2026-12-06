@@ -315,14 +315,32 @@ class AnswerGenerator:
         }
         if any(word in q for word in ("price", "cost", "salary", "revenue", "fee")):
             return "currency", patterns["currency"]
-        if "percent" in q or "percentage" in q or "improve" in q:
+        if "percent" in q or "percentage" in q:
             return "percentage", patterns["percentage"]
-        if "wind speed" in q or "velocity" in q:
+        if "wind speed" in q or "velocity" in q or "how fast" in q:
             return "speed", patterns["speed"]
         if "address" in q or "street" in q:
             return "street address", patterns["street address"]
-        if any(word in q for word in ("height", "weigh", "dimension", "length", "width")):
+        if any(
+            word in q
+            for word in (
+                "height",
+                "weigh",
+                "dimension",
+                "length",
+                "width",
+                "how far",
+                "distance",
+                "how tall",
+                "how heavy",
+            )
+        ):
             return "measurement", patterns["measurement"]
+        # Year must be checked before the broader "when" rule. A question like
+        # "When was the company founded?" expects a year, and the time pattern
+        # (which requires a unit such as "days" or "hours") would reject it.
+        if "what year" in q or "which year" in q or "founded" in q or "established" in q:
+            return "year", patterns["year"]
         if any(
             phrase in q
             for phrase in (
@@ -339,8 +357,6 @@ class AnswerGenerator:
             return "time", patterns["time"]
         if "how many" in q or "number of" in q:
             return "number", patterns["number"]
-        if "what year" in q or "founded" in q:
-            return "year", patterns["year"]
         if q.startswith("who"):
             return "person name", patterns["person name"]
         return None, None

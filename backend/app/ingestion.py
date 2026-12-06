@@ -44,7 +44,8 @@ class IngestionService:
         self.vector_store = vector_store
         self.bm25 = bm25
         self.retriever = retriever
-        self._index_lock = threading.Lock()
+        # Re-entrant so reindex() can hold it while calling index_document().
+        self._index_lock = threading.RLock()
         self.settings.resolved_upload_dir.mkdir(parents=True, exist_ok=True)
 
     # ------------------------------------------------------------------ uploads
@@ -85,7 +86,7 @@ class IngestionService:
                 existing["duplicate"] = True
                 return existing, True
             raise IngestionError(
-                "This file's content has already been uploaded in another session."
+                "Duplicate content detected. This file is already indexed and cannot be added again."
             )
 
         document_id = uuid.uuid4().hex
@@ -122,7 +123,7 @@ class IngestionService:
                 existing["duplicate"] = True
                 return existing, True
             raise IngestionError(
-                "This file's content has already been uploaded in another session."
+                "Duplicate content detected. This file is already indexed and cannot be added again."
             ) from exc
         except Exception:
             stored_path.unlink(missing_ok=True)
@@ -261,35 +262,39 @@ class IngestionService:
                 self.retriever.rebuild()
 
     def reindex(self, document_id: str, sync: bool = False) -> dict[str, Any]:
-        document = self.db.get_document(document_id)
-        if not document:
-            raise IngestionError("Document not found.")
-        self.vector_store.delete_document(document_id)
-        self.db.replace_chunks(document_id, [])
-        self.db.update_document(
-            document_id, status="queued", progress=0, error=None, chunk_count=0
-        )
-        if sync:
-            self.index_document(document_id)
-        self.retriever.rebuild()
-        return self.db.get_document(document_id)  # type: ignore[return-value]
+        with self._index_lock:
+            document = self.db.get_document(document_id)
+            if not document:
+                raise IngestionError("Document not found.")
+            self.vector_store.delete_document(document_id)
+            self.db.replace_chunks(document_id, [])
+            self.db.update_document(
+                document_id, status="queued", progress=0, error=None, chunk_count=0
+            )
+            if sync:
+                self.index_document(document_id)
+            self.retriever.rebuild()
+            return self.db.get_document(document_id)  # type: ignore[return-value]
 
     def delete(self, document_id: str) -> bool:
-        document = self.db.get_document(document_id)
-        if not document:
-            return False
-        try:
-            self.vector_store.delete_document(document_id)
-        except Exception:
-            pass
-        self.db.delete_document(document_id)
-        if not document.get("is_demo") and document.get("stored_path"):
+        # Serialize with index_document so a delete cannot interleave with an
+        # in-flight upsert and leave orphan vectors or chunks behind.
+        with self._index_lock:
+            document = self.db.get_document(document_id)
+            if not document:
+                return False
             try:
-                Path(document["stored_path"]).unlink(missing_ok=True)
-            except OSError:
+                self.vector_store.delete_document(document_id)
+            except Exception:
                 pass
-        self.retriever.rebuild()
-        return True
+            self.db.delete_document(document_id)
+            if not document.get("is_demo") and document.get("stored_path"):
+                try:
+                    Path(document["stored_path"]).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            self.retriever.rebuild()
+            return True
 
     def keep_path(self, path: Path) -> None:
         """No-op hook used by the app startup seeder."""

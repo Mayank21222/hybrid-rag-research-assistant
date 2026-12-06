@@ -141,6 +141,64 @@ def test_stats_does_not_expose_other_queries(client):
     assert "recent_queries" not in body
 
 
+def test_ask_accepts_question_without_query(client):
+    client.post(
+        "/api/documents/upload",
+        files={"file": ("range.txt", b"The TS-999 detection range is 42 metres.", "text/plain")},
+        data={"wait": "true"},
+    )
+    response = client.post("/api/ask", json={"question": "What is the detection range?"})
+    assert response.status_code == 200, response.text
+    assert response.json()["answerable"] is True
+
+
+def test_founded_paraphrase_is_answerable(client):
+    client.post(
+        "/api/documents/upload",
+        files={
+            "file": (
+                "company.txt",
+                b"Northwind Robotics was founded in 2018 in Portland, Oregon.",
+                "text/plain",
+            )
+        },
+        data={"wait": "true"},
+    )
+    response = client.post("/api/ask", json={"query": "When was Northwind Robotics founded?"})
+    assert response.status_code == 200, response.text
+    assert response.json()["answerable"] is True
+
+
+def test_improve_question_is_not_forced_to_percentage(client):
+    client.post(
+        "/api/documents/upload",
+        files={
+            "file": (
+                "security.txt",
+                b"All employees complete security awareness training annually.",
+                "text/plain",
+            )
+        },
+        data={"wait": "true"},
+    )
+    response = client.post("/api/ask", json={"query": "How can we improve security awareness?"})
+    assert response.status_code == 200, response.text
+    assert response.json()["answerable"] is True
+
+
+def test_stats_are_scoped_to_the_session(client):
+    owner = {"X-Session-Id": "a" * 24}
+    other = {"X-Session-Id": "b" * 24}
+    client.post(
+        "/api/documents/upload",
+        headers=owner,
+        files={"file": ("owned.txt", b"Session scoped corpus text.", "text/plain")},
+        data={"wait": "true"},
+    )
+    assert client.get("/api/stats", headers=owner).json()["documents"] == 1
+    assert client.get("/api/stats", headers=other).json()["documents"] == 0
+
+
 def test_persistence_across_state_restart(settings):
     from app.state import RAGState
 
