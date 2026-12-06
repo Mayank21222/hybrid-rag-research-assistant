@@ -296,6 +296,10 @@ A fourth, structural constraint: **Railway's trial** on this account had expired
 6. Open **Evaluation** and **Architecture** for the measured table and the pipeline.
 7. Optionally upload a small PDF, TXT or Markdown file. The upload appears only in that browser session; cross-session duplicate content is rejected by SHA-256, and the demo corpus cannot be deleted without the admin token.
 
+## Portfolio copy
+
+The LinkedIn-ready project title, description, featured-post draft and skill tags are in [LINKEDIN.md](LINKEDIN.md). Use the portfolio-demo framing there: synthetic corpus, measured evaluation, verified citations, and the serverless persistence limit stated plainly.
+
 ## Reproduction checklist
 
 ```bash
