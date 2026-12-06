@@ -1208,20 +1208,24 @@ function CorpusPage({
       // locally known document that the server did not return (unless it
       // was explicitly deleted), so the current session stays consistent.
       setDocuments((current) => {
-        const serverIds = new Set(result.documents.map((d) => d.id));
-        const merged = [...result.documents];
+        const byId = new Map(result.documents.map((d) => [d.id, d]));
+        // Prefer the more complete version so a slower instance reporting
+        // "queued/0 chunks" cannot regress an already-indexed document.
+        const rank = (d: DocumentOut) =>
+          (d.status === "indexed" ? 2 : d.status === "processing" ? 1 : 0) * 1000000 +
+          (d.chunk_count || 0);
         for (const doc of current) {
-          // Only retain documents that were uploaded in this browser session;
-          // otherwise a refresh would accumulate phantoms from other instances.
-          if (
-            !serverIds.has(doc.id) &&
-            !deletedIdsRef.current.has(doc.id) &&
-            uploadedIdsRef.current.has(doc.id)
-          ) {
-            merged.push(doc);
+          if (deletedIdsRef.current.has(doc.id)) continue;
+          const serverDoc = byId.get(doc.id);
+          if (!serverDoc) {
+            // Keep session uploads that this instance does not have at all.
+            if (uploadedIdsRef.current.has(doc.id)) byId.set(doc.id, doc);
+          } else if (rank(doc) > rank(serverDoc)) {
+            byId.set(doc.id, doc);
           }
         }
-        return merged;
+        // Also keep demo docs that may be missing from a partial instance.
+        return Array.from(byId.values());
       });
       setError(null);
       setLastLoaded(Date.now());
@@ -1567,8 +1571,8 @@ function CorpusPage({
           <span className="mono small">LIVE INDEX</span>
           <div className="corpus-numbers">
             <div><strong>{documents.length}</strong><span>documents</span></div>
-            <div><strong>{stats?.chunks ?? "—"}</strong><span>chunks</span></div>
-            <div><strong>{stats?.indexed_documents ?? "—"}</strong><span>indexed</span></div>
+            <div><strong>{documents.reduce((sum, d) => sum + (d.chunk_count || 0), 0) || "—"}</strong><span>chunks</span></div>
+            <div><strong>{documents.filter((d) => d.status === "indexed").length}</strong><span>indexed</span></div>
           </div>
         </div>
       </div>
