@@ -1209,6 +1209,9 @@ function CorpusPage({
       // was explicitly deleted), so the current session stays consistent.
       setDocuments((current) => {
         const byId = new Map(result.documents.map((d) => [d.id, d]));
+        // A document the user explicitly deleted must not come back just
+        // because a stateless instance still reports it in /tmp storage.
+        for (const id of deletedIdsRef.current) byId.delete(id);
         // Prefer the more complete version so a slower instance reporting
         // "queued/0 chunks" cannot regress an already-indexed document.
         const rank = (d: DocumentOut) =>
@@ -1274,6 +1277,7 @@ function CorpusPage({
         try {
           const result = await api.upload(form);
           await removeQueued(item.id);
+          uploadedIdsRef.current.add(result.id);
           setMessage(
             result.duplicate
               ? `Duplicate detected — reused “${result.title}”.`
@@ -1490,8 +1494,9 @@ function CorpusPage({
     setDeletingId(doc.id);
     setDeleteError(null);
     try {
-      deletedIdsRef.current.add(doc.id);
       await api.deleteDocument(doc.id);
+      deletedIdsRef.current.add(doc.id);
+      uploadedIdsRef.current.delete(doc.id);
       setDocuments((current) => current.filter((item) => item.id !== doc.id));
       if (chunkDoc?.id === doc.id) setChunkDoc(null);
       setConfirmDelete(null);
@@ -1499,7 +1504,17 @@ function CorpusPage({
       await load();
       onStatsUpdate(true);
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : "Delete failed.");
+      const msg = err instanceof Error ? err.message : "Delete failed.";
+      if (/not found/i.test(msg)) {
+        deletedIdsRef.current.add(doc.id);
+        uploadedIdsRef.current.delete(doc.id);
+        setDocuments((current) => current.filter((item) => item.id !== doc.id));
+        if (chunkDoc?.id === doc.id) setChunkDoc(null);
+        setConfirmDelete(null);
+        setMessage(`“${doc.title}” is no longer available on this server instance.`);
+      } else {
+        setDeleteError(msg);
+      }
     } finally {
       setDeletingId(null);
     }

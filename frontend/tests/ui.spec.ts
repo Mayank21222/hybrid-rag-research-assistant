@@ -188,6 +188,9 @@ function createApiMock(page: Page, options: Options = {}) {
       }
       return json({ ...DOCUMENT, id: "uploaded-doc", title: "notes", is_demo: false });
     }
+    if (path === "/api/documents/uploaded-doc" && request.method() === "DELETE") {
+      return json({ deleted: true, document_id: "uploaded-doc" });
+    }
     return json({ detail: `No fixture for ${key}` }, 404);
   };
 
@@ -284,4 +287,26 @@ test("a failed upload is stored in the browser and retried", async ({ page }) =>
   await expect(page.locator(".inline-message.warn")).toContainText("1 upload saved in this browser");
   await expect(page.locator(".inline-message.warn")).toHaveCount(0, { timeout: 20_000 });
   await expect(page.locator(".inline-message.success")).toContainText("Retried");
+});
+
+test("an uploaded document can be deleted from the corpus", async ({ page }) => {
+  const api = await mockApi(page);
+  await page.goto("/");
+  await page.click('.nav-link:text-is("Corpus")');
+  await expect(page.locator(".document-card")).toHaveCount(1);
+
+  await page.setInputFiles('input[type="file"]', {
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("A short note that should be deletable."),
+  });
+  await page.click('.upload-card button[type="submit"]');
+  await expect(page.locator(".document-card")).toHaveCount(2);
+
+  const uploadedCard = page.locator(".document-card").filter({ hasText: "notes" });
+  await uploadedCard.locator('button[aria-label="Delete document"]').click();
+  await page.click('.danger-button:has-text("Delete document")');
+
+  await expect(page.locator(".document-card")).toHaveCount(1, { timeout: 10_000 });
+  await expect(page.locator(".inline-message.success")).toContainText("Deleted");
 });

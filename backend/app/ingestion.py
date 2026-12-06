@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import sqlite3
 import threading
@@ -17,6 +18,8 @@ from .extractors import ExtractionError, chunk_document, detect_file_type, extra
 from .retrieval import Retriever
 from .text_utils import clean_text
 from .vector_store import VectorStore
+
+logger = logging.getLogger(__name__)
 
 
 class IngestionError(ValueError):
@@ -277,8 +280,8 @@ class IngestionService:
                 return False
             try:
                 self.vector_store.delete_document(document_id)
-            except Exception:
-                pass
+            except Exception as exc:  # pragma: no cover - defensive
+                logger.warning("Vector delete failed for %s: %s", document_id, exc)
             self.db.delete_document(document_id)
             if not document.get("is_demo") and document.get("stored_path"):
                 try:
