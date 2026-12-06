@@ -49,6 +49,7 @@ The header's **Live API** pill and docs icon open this drawer instead of leaving
 - **Tabs switch instantly and keep their state.** Once a page has been opened it stays mounted and is only hidden, so returning to Ask preserves the question, results and open citations, and returning to Corpus does not re-download the list. Visited tabs measured 41–121 ms to become visible in local Chromium, and the browser Back/Forward buttons now move between tabs because navigation pushes history instead of replacing it. Corpus and Evaluation are prefetched while the app is idle, so their first visit normally paints with data rather than a skeleton.
 - **Refresh is a real refresh.** The Corpus button shows an in-flight spinner, forces a live reload (bypassing the 5 s response cache), refreshes the corpus counters and stamps the list with the time of the last successful read. A failed refresh keeps the previous list on screen and reports the error.
 - **Requests are bounded and cancellable.** Every API call has a timeout (30 s for metadata, 90–120 s for retrieval and indexing), in-flight GETs are deduplicated, and a new question cancels the previous one. A failed answer offers **Try again**; an unreachable API raises a banner with a retry action and keeps polling health in the background.
+- **Responses are compressed and traceable.** JSON and text responses above 1 KB are gzip-compressed at the edge, every request carries an `X-Request-Id` (supplied by the client or minted by the server) that is echoed back and included in error payloads, and the API sends `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy` headers on every response.
 - **Retry indexing is synchronous.** `POST /api/documents/{id}/reindex?wait=true` indexes inside the request and returns the finished document, so retrying a document stuck at `queued` cannot be lost with a recycled serverless instance the way a post-response background task can.
 - **Failed work is queued, not lost.** A question or upload that fails on a dropped connection, timeout, `429` or `5xx` is written to IndexedDB in the browser. A saved question retries every 20 s and as soon as the browser reports it is online; a saved upload retries when the API recovers, with a visible pending count and a Retry action. Items are removed only after they succeed, and a permanent `4xx` rejection is shown instead of being retried forever. The queue is per browser, not per account: clearing site data removes it.
 
@@ -126,7 +127,7 @@ backend/
     ingestion.py     upload, dedupe, reindex, delete
     db.py            SQLite schema and queries
     embeddings.py    Sentence Transformers, FastEmbed, Gemini, hashing
-  tests/             40 automated tests + 2 live smoke tests
+  tests/             41 automated tests + 2 live smoke tests
 frontend/tests/      5 Playwright UI tests (mocked API, no backend needed)
   evaluation/        golden set (48 questions), runner, results
   data/demo_docs/    14 synthetic public documents

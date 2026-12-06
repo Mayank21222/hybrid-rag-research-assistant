@@ -907,6 +907,19 @@ function AnswerView({
           <span className="subtle-badge">{modeLabel(answer.mode)}</span>
         </div>
         <div className="answer-meta">
+          <button
+            type="button"
+            className="ghost-button copy-answer"
+            onClick={() => {
+              const text = `${answer.answer}\n\n${answer.citations
+                .map((c) => `[${c.source_id}] ${c.document_title} — ${c.quote}`)
+                .join("\n")}`;
+              void navigator.clipboard?.writeText(text).catch(() => undefined);
+            }}
+            title="Copy answer and citations"
+          >
+            <CopyIcon width={14} height={14} /> Copy
+          </button>
           <span className="verified-summary">
             <CheckIcon width={14} height={14} />
             {percent(answer.citation_verification_rate, 0)} verified

@@ -1,6 +1,17 @@
 from __future__ import annotations
 
 
+def test_request_id_is_echoed_and_generated(client):
+    supplied = "client-request-123"
+    response = client.get("/api/health", headers={"X-Request-Id": supplied})
+    assert response.status_code == 200
+    assert response.headers.get("x-request-id") == supplied
+
+    generated = client.get("/api/health").headers.get("x-request-id")
+    assert generated and generated != supplied
+    assert len(generated) <= 64
+
+
 def test_health_and_config(client):
     health = client.get("/api/health")
     assert health.status_code == 200

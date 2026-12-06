@@ -7,11 +7,13 @@ import re
 import secrets
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -108,6 +110,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
+    # Compress JSON/text responses above 1 KB. Static assets are already
+    # served with immutable cache headers; compression only helps the API.
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+    @app.middleware("http")
+    async def request_id(request: Request, call_next):
+        """Attach a correlation id to every request and echo it back.
+
+        Clients can send ``X-Request-Id`` to stitch logs together; otherwise
+        the server mints one. The value is stored on ``request.state`` so
+        handlers and error responses can include it.
+        """
+        supplied = (request.headers.get("x-request-id") or "").strip()
+        rid = supplied if supplied and len(supplied) <= 64 else uuid.uuid4().hex
+        request.state.request_id = rid
+        response = await call_next(request)
+        response.headers["X-Request-Id"] = rid
+        return response
 
     rate_limiter = build_rate_limiter(
         settings, settings.rate_limit_per_minute, "ask"
@@ -156,6 +176,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         if limiter is not None:
             response.headers["X-RateLimit-Backend"] = limiter.backend
         return response
@@ -218,17 +239,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     @app.exception_handler(ExtractionError)
-    async def extraction_error_handler(_: Request, exc: ExtractionError):
+    async def extraction_error_handler(request: Request, exc: ExtractionError):
         return JSONResponse(
             status_code=400,
-            content={"detail": str(exc), "code": "unsupported_document"},
+            content={
+                "detail": str(exc),
+                "code": "unsupported_document",
+                "request_id": getattr(request.state, "request_id", None),
+            },
         )
 
     @app.exception_handler(RetrievalError)
-    async def retrieval_error_handler(_: Request, exc: RetrievalError):
+    async def retrieval_error_handler(request: Request, exc: RetrievalError):
         return JSONResponse(
             status_code=503,
-            content={"detail": str(exc), "code": "retrieval_unavailable"},
+            content={
+                "detail": str(exc),
+                "code": "retrieval_unavailable",
+                "request_id": getattr(request.state, "request_id", None),
+            },
         )
 
     state_lock = threading.Lock()
