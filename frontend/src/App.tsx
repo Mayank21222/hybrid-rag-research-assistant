@@ -1197,6 +1197,7 @@ function CorpusPage({
   const cancelDeleteRef = useRef<HTMLButtonElement | null>(null);
   const uploadFlushRef = useRef(false);
   const deletedIdsRef = useRef<Set<string>>(new Set());
+  const uploadedIdsRef = useRef<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     try {
@@ -1210,7 +1211,13 @@ function CorpusPage({
         const serverIds = new Set(result.documents.map((d) => d.id));
         const merged = [...result.documents];
         for (const doc of current) {
-          if (!serverIds.has(doc.id) && !deletedIdsRef.current.has(doc.id)) {
+          // Only retain documents that were uploaded in this browser session;
+          // otherwise a refresh would accumulate phantoms from other instances.
+          if (
+            !serverIds.has(doc.id) &&
+            !deletedIdsRef.current.has(doc.id) &&
+            uploadedIdsRef.current.has(doc.id)
+          ) {
             merged.push(doc);
           }
         }
@@ -1422,6 +1429,7 @@ function CorpusPage({
           ? `Duplicate detected — reused “${result.title}” instead of ingesting it again.`
           : `Queued “${result.title}”. Indexing status will update below.`,
       );
+      uploadedIdsRef.current.add(result.id);
       setDocuments((current) => [
         result,
         ...current.filter((item) => item.id !== result.id),

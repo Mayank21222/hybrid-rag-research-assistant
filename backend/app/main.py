@@ -469,7 +469,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         wait: bool = False,
     ):
         state = rag_state()
-        document = mutable_document(document_id, request)
+        document = readable_document(document_id, request)
         if wait:
             state.ingestion.reindex(document_id, sync=True)
             state.autosave_snapshot()
