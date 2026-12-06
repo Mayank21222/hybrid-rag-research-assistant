@@ -41,6 +41,12 @@ export interface Config {
   retrieval_candidates: number;
   upload_modes: string[];
   notes: string[];
+  persistence: {
+    snapshot_configured: boolean;
+    upload_ttl_hours: number;
+    rate_limit_backend: string;
+    redis_configured: boolean;
+  };
 }
 
 export interface DemoInfo {

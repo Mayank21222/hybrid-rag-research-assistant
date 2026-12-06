@@ -102,6 +102,22 @@ class VectorStore:
             except Exception as exc:
                 raise VectorStoreError(f"Vector delete failed: {exc}") from exc
 
+    def ids(self) -> list[str]:
+        with self._lock:
+            try:
+                result = self._collection.get(include=[])
+            except Exception as exc:
+                raise VectorStoreError(f"Vector listing failed: {exc}") from exc
+        return list(result.get("ids") or [])
+
+    def prune(self, valid_ids: set[str]) -> int:
+        """Delete vectors whose chunk row no longer exists in SQLite."""
+        stale = [chunk_id for chunk_id in self.ids() if chunk_id not in valid_ids]
+        if not stale:
+            return 0
+        self.delete(stale)
+        return len(stale)
+
     def search(self, embedding: np.ndarray, limit: int) -> list[tuple[str, float]]:
         with self._lock:
             try:

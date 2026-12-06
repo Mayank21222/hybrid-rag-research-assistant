@@ -12,3 +12,5 @@ numpy>=1.26,<2.3
 bm25s>=0.2.13,<0.3
 chromadb>=0.6,<1.2
 fastembed>=0.4,<0.8
+# Optional shared rate-limit backend; the app falls back to memory if absent.
+redis>=5.0,<7.0

@@ -118,7 +118,7 @@ backend/
     ingestion.py     upload, dedupe, reindex, delete
     db.py            SQLite schema and queries
     embeddings.py    Sentence Transformers, FastEmbed, Gemini, hashing
-  tests/             29 automated tests + 2 live smoke tests
+  tests/             38 automated tests + 2 live smoke tests
   evaluation/        golden set (48 questions), runner, results
   data/demo_docs/    14 synthetic public documents
 frontend/            React + Vite SPA (Ask, Corpus, Evaluation, Architecture)
@@ -148,12 +148,15 @@ requirements.txt     slim serverless dependency set (no PyTorch)
 | GET | `/api/evaluation` | latest evaluation results |
 | GET | `/api/evaluation/dataset` | the 48-question golden set |
 | POST | `/api/admin/rebuild` | rebuild all indexes (requires `X-Admin-Token`) |
+| POST | `/api/admin/gc` | remove expired uploads, orphan chunks, stale vectors and files (admin) |
+| GET | `/api/admin/snapshot` | export the whole corpus as portable JSON (admin) |
+| POST | `/api/admin/snapshot` | replace the corpus with a snapshot (admin) |
 
 Interactive docs: https://hybrid-rag-research-assistant.vercel.app/docs, OpenAPI JSON: https://hybrid-rag-research-assistant.vercel.app/openapi.json.
 
 ### Upload privacy and destructive actions
 
-Uploads are scoped to a browser session. The server issues an HttpOnly `rag_session` cookie; the same value can be supplied with `X-Session-Id` for non-browser clients. `GET /api/documents`, `/api/search`, `/api/ask` and the chunk inspector only see the public demo corpus plus the caller's own uploads. Deleting or re-indexing another session's document returns `404`, and demo documents return `403` unless the request carries the admin token. Re-index and delete are rate-limited like uploads, so a visitor cannot repeatedly trigger embedding work. The application no longer stores or exposes a shared recent-query log. This is an access boundary, not a durability guarantee: Vercel may route consecutive requests to different function instances with separate `/tmp` state, so an upload can be missing from a later search or delete even within the same browser session.
+Uploads are scoped to a browser session. The server issues an HttpOnly `rag_session` cookie; the same value can be supplied with `X-Session-Id` for non-browser clients. `GET /api/documents`, `/api/search`, `/api/ask` and the chunk inspector only see the public demo corpus plus the caller's own uploads. Deleting or re-indexing another session's document returns `404`, and demo documents return `403` unless the request carries the admin token. Re-index and delete are rate-limited like uploads, so a visitor cannot repeatedly trigger embedding work. Content deduplication is scoped per session too: two sessions can upload identical bytes and each gets its own copy, so the upload no longer acts as an existence oracle for another session's files. The application no longer stores or exposes a shared recent-query log. This is an access boundary, not a durability guarantee: Vercel may route consecutive requests to different function instances with separate `/tmp` state, so an upload can be missing from a later search or delete even within the same browser session.
 
 ## Evaluation: actual results
 
@@ -216,7 +219,7 @@ The public instance runs on **Vercel** as one Python Function (FastAPI), with th
 - **Inference:** answer generation uses **Gemini** (`gemini-3.5-flash-lite`) with a verified-citation response schema; retrieval embeddings run locally in the function. Nothing depends on a laptop or a local Ollama instance. Gemini free-tier limits or malformed model output fall back to the labelled extractive path.
 - **Embeddings:** the function uses **FastEmbed** — the same `BAAI/bge-small-en-v1.5` weights through ONNX Runtime — because PyTorch pushed the bundle to 5.8 GB. Measured idle RSS: **283 MB**.
 - **Reranker:** disabled in the deployment; the UI reports this and the fourth mode falls back to the calibrated blend. Local runs and the evaluation table above use the real cross-encoder.
-- **Persistence:** Vercel Functions have **no persistent disk**. SQLite, ChromaDB and the model cache live in `/tmp`, which is lost when the instance is replaced. The demo corpus is seeded on first boot, but uploaded documents do not survive a restart or redeploy. **This is the one acceptance criterion the chosen host does not meet**; the fix needs an external store (e.g. Neon/Turso for metadata, Qdrant Cloud for vectors, Vercel Blob for uploads), which requires an account on that service.
+- **Persistence:** Vercel Functions have **no persistent disk**. SQLite, ChromaDB and the model cache live in `/tmp`, which is lost when the instance is replaced. The demo corpus is seeded on first boot, so the public demo always recovers; uploaded documents do not. The app now ships an explicit durability path instead of only documenting the gap: `GET /api/admin/snapshot` exports documents and chunks as portable JSON, `POST /api/admin/snapshot` restores it and rebuilds the vectors, and `SNAPSHOT_PATH` restores automatically when the database is empty (useful on a host with a mounted volume). A fully automatic multi-instance store still needs an external service (Neon/Turso for metadata, Qdrant Cloud for vectors, Vercel Blob for uploads) and an account there.
 
 ### Environment variables
 
@@ -236,6 +239,30 @@ The public instance runs on **Vercel** as one Python Function (FastAPI), with th
 | `GEMINI_API_KEY` | Vercel sensitive secret | never committed, never sent to the browser |
 | `ADMIN_TOKEN` | optional sensitive secret | unlocks demo-document deletion, re-index and `/api/admin/rebuild` |
 | `ALLOWED_ORIGINS` | `*` | public no-login demo |
+| `REDIS_URL` | unset | when set, rate-limit counters are shared across instances |
+| `SNAPSHOT_PATH` | unset | optional JSON corpus snapshot, restored when the database is empty |
+| `UPLOAD_TTL_HOURS` | `168` | startup/admin garbage collection removes older uploads (`0` disables) |
+
+### Corpus snapshot and maintenance
+
+On a host with a mounted volume, set `SNAPSHOT_PATH` and the corpus is restored at startup whenever the database is empty. On Vercel the admin export is the durability path, because the function has no disk to keep it on:
+
+```bash
+# before a redeploy (requires ADMIN_TOKEN to be configured)
+curl -s -H "X-Admin-Token: $ADMIN_TOKEN" \
+  https://hybrid-rag-research-assistant.vercel.app/api/admin/snapshot > corpus.json
+
+# after a redeploy: replaces the corpus and rebuilds the vectors
+curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" --data @corpus.json \
+  https://hybrid-rag-research-assistant.vercel.app/api/admin/snapshot
+
+# on-demand cleanup of expired uploads, orphan chunks, stale vectors and files
+curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" \
+  https://hybrid-rag-research-assistant.vercel.app/api/admin/gc
+```
+
+The snapshot stores documents and chunks but not vectors: import recomputes embeddings, so a snapshot survives a change of embedding provider. Admin endpoints return `403` when `ADMIN_TOKEN` is not configured, which is the case for the public demo; the export therefore stays private to whoever holds the token.
 
 ### Health and error handling
 
@@ -243,7 +270,8 @@ The public instance runs on **Vercel** as one Python Function (FastAPI), with th
 - The header's **Live API** pill opens an in-app health drawer that renders the same payload readably: uptime, corpus counts, provider rows, pass/fail checks, startup notes, refresh, copy JSON and an optional raw view. The docs icon opens an endpoint reference from the same drawer; raw JSON is never the only way to see status.
 - If the model provider fails, answer generation falls back to the extractive path and the response says so. If the model runs but explicitly judges the evidence insufficient, the app abstains instead of replacing that verdict with an extractive answer; retrieval errors return `503` with `code: retrieval_unavailable`.
 - Startup retries documents left `queued` or `processing` by a previous instance, and failed demo documents are re-indexed rather than skipped forever.
-- Rate limits: 40 requests/minute for ask/search and 10 uploads, re-indexes or deletes/minute per IP, per function instance.
+- Rate limits: 40 requests/minute for ask/search and 10 uploads, re-indexes or deletes/minute per IP. Counters are in-process by default, so they reset when a function instance is recycled; set `REDIS_URL` to share them across instances (the limiter falls back to memory if Redis is unreachable). The client address comes from Vercel's sanitized forwarding headers, with the trusted last hop as the fallback.
+- Startup and `POST /api/admin/gc` remove uploads older than `UPLOAD_TTL_HOURS`, orphan chunk rows, vectors whose chunk row is gone, and stray files in the upload directory. A crash mid-reindex no longer leaves searchable ghosts behind.
 
 ## Cost and limits
 
@@ -256,11 +284,12 @@ The public instance runs on **Vercel** as one Python Function (FastAPI), with th
 
 Trade-offs I accepted deliberately:
 
-- **Serverless vs always-on:** the function can be recycled; `/tmp` and the index go with it. Warm answers take ~0.37 s; a fresh instance re-downloads the ONNX weights and re-embeds the demo corpus, so the first request is slower.
+- **Serverless vs always-on:** the function can be recycled; `/tmp` and the index go with it. Warm answers take ~0.37 s; a fresh instance re-downloads the ONNX weights and re-embeds the demo corpus, so the first request is slower. An admin snapshot export/import is the documented way to carry a corpus across a redeploy, and `SNAPSHOT_PATH` automates it wherever a disk is available.
+- **Per-instance limits by default:** shared counters need Redis, and configuring Redis means an account on a Redis provider. The code supports it (`REDIS_URL`) and falls back to memory on any error; the public demo runs the memory fallback.
 - **FastEmbed vs PyTorch in production:** ONNX keeps the bundle at 486 MB instead of 5.8 GB, at the cost of a different runtime from local evaluation. The weights are the same model.
 - **Reranker off in the deployment:** precision loss on the fourth mode, visible in the UI.
 - **Generated answers with a fallback:** Gemini runs on its free tier, so a rate limit or a refusal to emit the citation schema falls back to the labelled extractive answer. Generated answers add ~1.8 s.
-- **SQLite + Chroma in `/tmp`:** right for a demo, not for durable multi-instance storage.
+- **SQLite + Chroma in `/tmp`:** right for a demo, not for durable multi-instance storage. Startup GC keeps the ephemeral store from accumulating dead rows and vectors, and the snapshot endpoints give a manual durability escape hatch.
 
 ## One real failure and its fix
 
@@ -274,16 +303,20 @@ A third defect appeared only after the key was configured: every live answer sti
 
 A fourth, structural constraint: **Railway's trial** on this account had expired (deploys refused until a plan is selected) and **Render's Free plan** has no persistent disk. Vercel was the only authenticated host that could run the FastAPI app, so the deployment accepts ephemeral `/tmp` storage and documents it rather than pretending it persists.
 
+A fifth defect was introduced by the session-scoped deduplication change itself. Dropping the legacy global `sha256 UNIQUE` constraint means rebuilding the `documents` table, and `ALTER TABLE documents RENAME TO documents_legacy_sha` rewrites the `chunks` foreign key to the temporary name. Once the temporary table was dropped, every chunk insert failed with *"no such table: main.documents_legacy_sha"*, so an upgraded database could not index anything. The fix rebuilds under `PRAGMA legacy_alter_table=ON` so the reference keeps pointing at `documents`, repairs a `chunks` table left pointing at the temporary name by an interrupted migration, and merges rows stranded in the temporary table on the next boot. `tests/test_maintenance.py` covers both the clean upgrade and the interrupted case.
+
 ## Limitations
 
-- **No durable persistence on Vercel Free:** uploaded documents and the index do not survive a restart or redeploy. The demo corpus is reseeded. This is the main unmet acceptance criterion.
+- **No durable persistence on Vercel Free:** uploaded documents and the index do not survive a restart or redeploy; the demo corpus is reseeded. Mitigated, not solved: `SNAPSHOT_PATH` + the admin export/import endpoints let you carry the corpus across a redeploy, but the automatic fix is an external metadata/vector store.
 - Demo corpus is **synthetic**; metrics are on that corpus, not on external documents.
 - **Cold start:** a new function instance downloads the ONNX weights (~90 MB) and re-embeds 14 documents; the first request after a fresh deployment measured **11.8 s**.
 - **Reranker disabled** in the public deployment; enabled locally. The FastEmbed + PyTorch cross-encoder combination is deliberately not exercised in production.
 - **Gemini free-tier limits:** transport/rate-limit failures or malformed citation JSON trigger the labelled extractive fallback; an explicit model verdict that the context is insufficient triggers abstention, not a guessed extractive answer. Generated answers add ~1.8 s of latency.
 - **No OCR:** image-only PDFs are rejected with an explicit "needs OCR / no text layer" status rather than silently producing empty chunks.
 - **Uploads:** accepted uploads are private to the browser session, but still ephemeral on Vercel. A 202 response is followed by background indexing; if the instance is recycled between the response and the task, startup recovery retries the queued document on the next instance. Because requests may be routed to a different instance, an upload can be absent from search/delete entirely, not only after a formal restart. A durable demo needs an external metadata/vector store.
-- **Rate limits** are per-instance, so they reset when the function is recycled; stale limiter buckets are pruned, and proxied client addresses use the trusted last hop.
+- **Rate limits** are per-instance by default, so they reset when the function is recycled. Setting `REDIS_URL` stores the counters in Redis; the limiter degrades to the in-process window on any Redis error. Stale limiter buckets are pruned, and proxied client addresses use the trusted last hop.
+- **Upload lifetime:** uploads older than `UPLOAD_TTL_HOURS` (default 7 days) are deleted by garbage collection at startup or on demand. This is a demo hygiene rule, not a user-visible retention guarantee.
+- **Snapshot size:** a corpus snapshot is JSON of documents plus chunks without vectors, so a very large corpus makes the admin export slow; vectors are recomputed on import by design so the snapshot stays portable across embedding providers.
 - **Screenshots** are captured from the live deployment, so they reflect real latency, providers and answer labels rather than a local fixture. Re-run `scripts/refresh_screenshots.sh` after a redeploy.
 
 ## Demo script for reviewers
@@ -294,7 +327,7 @@ A fourth, structural constraint: **Railway's trial** on this account had expired
 4. Ask *"Who won the 2026 FIFA World Cup?"* — the app abstains and explains why.
 5. Open **Corpus**, then the Security Awareness Note: it contains a prompt-injection payload. Ask about it and observe the injection warning; the payload is not obeyed.
 6. Open **Evaluation** and **Architecture** for the measured table and the pipeline.
-7. Optionally upload a small PDF, TXT or Markdown file. The upload appears only in that browser session; cross-session duplicate content is rejected by SHA-256, and the demo corpus cannot be deleted without the admin token.
+7. Optionally upload a small PDF, TXT or Markdown file. The upload appears only in that browser session; duplicate content is deduplicated per session (another session's identical upload stays invisible), and the demo corpus cannot be deleted without the admin token.
 
 ## Reproduction checklist
 

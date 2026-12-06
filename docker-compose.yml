@@ -11,14 +11,25 @@ services:
       EMBEDDING_PROVIDER: sentence_transformers
       ENABLE_RERANKER: "true"
       LLM_PROVIDER: extractive
+      # Shared rate-limit counters; the app falls back to memory if Redis is down.
+      REDIS_URL: redis://redis:6379/0
+      # Snapshot restored at startup if the database is ever empty.
+      SNAPSHOT_PATH: /data/snapshot.json
     volumes:
       - rag-data:/data
+    depends_on:
+      - redis
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
       interval: 30s
       timeout: 10s
       retries: 5
       start_period: 180s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
     restart: unless-stopped
 
 volumes:

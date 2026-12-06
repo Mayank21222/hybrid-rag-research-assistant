@@ -5,6 +5,7 @@ import re
 import sqlite3
 import threading
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -78,16 +79,13 @@ class IngestionService:
         self._validate_chunking(chunk_size, chunk_overlap)
 
         sha256 = hashlib.sha256(data).hexdigest()
-        existing = self.db.get_document_by_sha(sha256)
+        existing = self.db.get_document_by_sha(sha256, owner_token=owner_token)
         if existing:
-            # Deduplication must never disclose another session's document.
-            # Echo a duplicate only when the caller can already see the file.
-            if existing.get("is_demo") or existing.get("owner_token") == owner_token:
-                existing["duplicate"] = True
-                return existing, True
-            raise IngestionError(
-                "Duplicate content detected. This file is already indexed and cannot be added again."
-            )
+            # Only a document this session can already see is echoed back. A
+            # different session's identical upload is not an error and does
+            # not reveal that the other document exists.
+            existing["duplicate"] = True
+            return existing, True
 
         document_id = uuid.uuid4().hex
         stored_path = self.settings.resolved_upload_dir / f"{document_id}-{safe_filename(filename)}"
@@ -116,14 +114,12 @@ class IngestionService:
             # A concurrent upload of the same bytes won the race. Do not leave
             # an orphan file or leak the winner's document metadata.
             stored_path.unlink(missing_ok=True)
-            existing = self.db.get_document_by_sha(sha256)
-            if existing and (
-                existing.get("is_demo") or existing.get("owner_token") == owner_token
-            ):
+            existing = self.db.get_document_by_sha(sha256, owner_token=owner_token)
+            if existing:
                 existing["duplicate"] = True
                 return existing, True
             raise IngestionError(
-                "Duplicate content detected. This file is already indexed and cannot be added again."
+                "This upload collided with another request. Please retry."
             ) from exc
         except Exception:
             stored_path.unlink(missing_ok=True)
@@ -156,13 +152,9 @@ class IngestionService:
             if existing.get("is_demo") or existing.get("owner_token") == owner_token:
                 return existing
             raise IngestionError("Document ID is already in use.")
-        by_sha = self.db.get_document_by_sha(sha256)
+        by_sha = self.db.get_document_by_sha(sha256, owner_token=owner_token)
         if by_sha:
-            if by_sha.get("is_demo") or by_sha.get("owner_token") == owner_token:
-                return by_sha
-            raise IngestionError(
-                "This file's content has already been uploaded in another session."
-            )
+            return by_sha
         chunk_size = chunk_size or self.settings.chunk_size
         chunk_overlap = self.settings.chunk_overlap if chunk_overlap is None else chunk_overlap
         self._validate_chunking(chunk_size, chunk_overlap)
@@ -299,6 +291,69 @@ class IngestionService:
     def keep_path(self, path: Path) -> None:
         """No-op hook used by the app startup seeder."""
 
+    # --------------------------------------------------------------------- gc
+    def garbage_collect(self) -> dict[str, int]:
+        """Remove expired uploads, orphan chunks, vectors and stored files.
+
+        Chroma and SQLite can drift if a process dies mid-reindex. This is
+        deliberately conservative: only non-demo documents older than
+        ``upload_ttl_hours`` are removed, and only files with no database row
+        and an old mtime are unlinked.
+        """
+        removed_documents = 0
+        now = datetime.now(UTC)
+        if self.settings.upload_ttl_hours > 0:
+            cutoff = now - timedelta(hours=self.settings.upload_ttl_hours)
+            for document in self.db.list_documents():
+                if document.get("is_demo"):
+                    continue
+                created = _parse_iso(document.get("created_at"))
+                if created is not None and created < cutoff:
+                    if self.delete(document["id"]):
+                        removed_documents += 1
+        orphan_chunks = self.db.delete_orphan_chunks()
+        pruned_vectors = 0
+        if self.settings.gc_orphan_vectors:
+            valid_ids = {chunk["id"] for chunk in self.db.list_chunks()}
+            pruned_vectors = self.vector_store.prune(valid_ids)
+        removed_files = self._prune_upload_dir(now)
+        if removed_documents or orphan_chunks or pruned_vectors:
+            self.retriever.rebuild()
+        return {
+            "removed_documents": removed_documents,
+            "orphan_chunks": orphan_chunks,
+            "pruned_vectors": pruned_vectors,
+            "removed_files": removed_files,
+        }
+
+    def _prune_upload_dir(self, now: datetime) -> int:
+        if self.settings.upload_ttl_hours <= 0:
+            return 0
+        directory = Path(self.settings.resolved_upload_dir)
+        if not directory.exists():
+            return 0
+        known = {
+            str(document.get("stored_path"))
+            for document in self.db.list_documents()
+            if document.get("stored_path")
+        }
+        cutoff = now - timedelta(hours=self.settings.upload_ttl_hours)
+        removed = 0
+        for path in directory.iterdir():
+            if not path.is_file() or str(path) in known:
+                continue
+            try:
+                modified = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
+            except OSError:
+                continue
+            if modified < cutoff:
+                try:
+                    path.unlink()
+                    removed += 1
+                except OSError:
+                    continue
+        return removed
+
     # -------------------------------------------------------------------- repair
     def verify_vector_index(self) -> bool:
         chunks = self.db.counts()["chunks"]
@@ -338,3 +393,15 @@ class IngestionService:
             raise IngestionError("CHUNK_OVERLAP must be between 0 and 1000 characters.")
         if chunk_overlap >= chunk_size:
             raise IngestionError("CHUNK_OVERLAP must be smaller than CHUNK_SIZE.")
+
+
+def _parse_iso(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed

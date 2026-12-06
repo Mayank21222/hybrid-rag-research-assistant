@@ -1744,6 +1744,8 @@ function ArchitecturePage({ config, stats }: { config: Config | null; stats: Sta
               ["POST", "/api/search", "BM25, dense, hybrid or reranked retrieval"],
               ["POST", "/api/ask", "Grounded answer + verified citations"],
               ["GET", "/api/evaluation", "Committed evaluation results"],
+              ["GET", "/api/admin/snapshot", "Export the corpus as portable JSON (admin)"],
+              ["POST", "/api/admin/snapshot", "Restore a corpus snapshot (admin)"],
               ["GET", "/docs", "Interactive OpenAPI documentation"],
             ].map(([method, path, description]) => (
               <div className="endpoint-row" key={path}>
@@ -1763,6 +1765,22 @@ function ArchitecturePage({ config, stats }: { config: Config | null; stats: Sta
             <RuntimeRow label="Frontend + API" value="one FastAPI origin · SPA static build" />
             <RuntimeRow label="Metadata" value="SQLite in function scratch space (ephemeral on Vercel)" />
             <RuntimeRow label="Vectors" value="Chroma in function scratch space, rebuilt from chunks" />
+            <RuntimeRow
+              label="Durability"
+              value={
+                config?.persistence?.snapshot_configured
+                  ? "snapshot file restored at startup"
+                  : "admin snapshot export / restore"
+              }
+            />
+            <RuntimeRow
+              label="Rate limiting"
+              value={
+                config?.persistence?.rate_limit_backend === "redis"
+                  ? "shared counters (Redis)"
+                  : "per-instance memory window"
+              }
+            />
             <RuntimeRow label="Embeddings" value={stats?.embedding_model ?? config?.embedding_model ?? "sentence transformers"} />
             <RuntimeRow label="Answer model" value={config?.answer_mode ?? "extractive fallback"} />
             <RuntimeRow label="Secrets" value="server environment variables only" />
@@ -1845,6 +1863,10 @@ const ENDPOINTS: Array<[string, string, string]> = [
   ["GET", "/api/documents", "Corpus metadata and ingestion status"],
   ["POST", "/api/documents/upload", "PDF/TXT/MD upload with chunk settings"],
   ["GET", "/api/evaluation", "Committed 48-question evaluation results"],
+  ["GET", "/api/documents/{id}/chunks", "Contextual chunks and stored metadata"],
+  ["GET", "/api/admin/snapshot", "Export the corpus as portable JSON (admin)"],
+  ["POST", "/api/admin/snapshot", "Restore a corpus snapshot (admin)"],
+  ["POST", "/api/admin/gc", "Remove expired uploads and stale vectors (admin)"],
   ["GET", "/docs", "Interactive OpenAPI documentation"],
 ];
 
@@ -1977,6 +1999,13 @@ function ApiPanel({
   const notes = Array.isArray(health?.checks?.startup_notes)
     ? (health.checks.startup_notes as string[])
     : [];
+  const limits = (stats?.limits ?? {}) as {
+    rate_limit_per_minute?: number;
+    rate_limit_backend?: string;
+    max_upload_mb?: number;
+    upload_ttl_hours?: number;
+    snapshot_configured?: boolean;
+  };
 
   return (
     <div
@@ -2105,6 +2134,36 @@ function ApiPanel({
                 />
                 <PanelRow label="Reranker" value={config?.enable_reranker ? "enabled" : "disabled"} />
                 <PanelRow label="Version" value={health?.version ?? config?.version ?? "—"} />
+              </section>
+
+              <section className="panel-section">
+                <h3>Runtime limits</h3>
+                <PanelRow
+                  label="Rate limit"
+                  value={
+                    limits.rate_limit_per_minute
+                      ? `${limits.rate_limit_per_minute}/min · ${limits.rate_limit_backend ?? "memory"}`
+                      : "—"
+                  }
+                />
+                <PanelRow
+                  label="Upload size"
+                  value={limits.max_upload_mb ? `${limits.max_upload_mb} MB` : "—"}
+                />
+                <PanelRow
+                  label="Upload retention"
+                  value={
+                    limits.upload_ttl_hours
+                      ? `${limits.upload_ttl_hours} h`
+                      : "no automatic cleanup"
+                  }
+                />
+                <PanelRow
+                  label="Corpus snapshot"
+                  value={
+                    limits.snapshot_configured ? "configured" : "admin export / import"
+                  }
+                />
               </section>
 
               <section className="panel-section">

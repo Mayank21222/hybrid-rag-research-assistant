@@ -75,6 +75,24 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 40
     upload_rate_limit_per_minute: int = 10
 
+    # Shared rate limiting. When REDIS_URL is set (and the redis package is
+    # installed) the counters live outside the function instance, so limits
+    # survive scale-out and instance recycling. Without it the limiter falls
+    # back to a pruned in-process window.
+    redis_url: str | None = None
+    rate_limit_backend: Literal["auto", "memory", "redis"] = "auto"
+    redis_timeout_seconds: float = 0.25
+
+    # Persistence / maintenance
+    # Optional JSON snapshot. When set, an empty database restores from it at
+    # startup and the admin export writes it back. Point this at a mounted
+    # volume (or copy it off-box) for durability across deployments.
+    snapshot_path: Path | None = None
+    # Uploads older than this are removed by the startup/admin garbage
+    # collector. 0 disables age-based cleanup.
+    upload_ttl_hours: int = Field(default=168, ge=0, le=24 * 365)
+    gc_orphan_vectors: bool = True
+
     @field_validator("chunk_overlap")
     @classmethod
     def overlap_must_be_smaller_than_chunk(cls, value: int, info) -> int:
@@ -135,6 +153,8 @@ class Settings(BaseSettings):
             self.resolved_upload_dir,
         ):
             Path(path).mkdir(parents=True, exist_ok=True)
+        if self.snapshot_path:
+            Path(self.snapshot_path).parent.mkdir(parents=True, exist_ok=True)
 
     def public_config(self) -> dict:
         return {
@@ -156,6 +176,12 @@ class Settings(BaseSettings):
             "enable_reranker": self.enable_reranker,
             "modes": ["bm25", "dense", "hybrid", "hybrid_rerank"],
             "max_upload_mb": self.max_upload_mb,
+            "persistence": {
+                "snapshot_configured": bool(self.snapshot_path),
+                "upload_ttl_hours": self.upload_ttl_hours,
+                "rate_limit_backend": self.rate_limit_backend,
+                "redis_configured": bool(self.redis_url),
+            },
         }
 
 

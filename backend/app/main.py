@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import logging
 import re
 import secrets
 import time
-from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +32,7 @@ from .models import (
     SearchResponse,
     StatsResponse,
 )
+from .rate_limit import build_rate_limiter
 from .retrieval import RetrievalError
 from .state import RAGState
 from .text_utils import normalise_whitespace
@@ -107,32 +108,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
-    rate_windows: dict[str, deque[float]] = defaultdict(deque)
-    upload_windows: dict[str, deque[float]] = defaultdict(deque)
-
-    def prune(window: deque[float], now: float) -> None:
-        while window and now - window[0] > 60:
-            window.popleft()
-
-    def prune_all(now: float) -> None:
-        if len(rate_windows) + len(upload_windows) <= 2048:
-            return
-        for mapping in (rate_windows, upload_windows):
-            for key in list(mapping):
-                prune(mapping[key], now)
-                if not mapping[key]:
-                    del mapping[key]
-
-    def consume(
-        mapping: dict[str, deque[float]], client: str, limit: int, now: float
-    ) -> bool:
-        prune_all(now)
-        window = mapping[client]
-        prune(window, now)
-        if len(window) >= limit:
-            return False
-        window.append(now)
-        return True
+    rate_limiter = build_rate_limiter(
+        settings, settings.rate_limit_per_minute, "ask"
+    )
+    upload_limiter = build_rate_limiter(
+        settings, settings.upload_rate_limit_per_minute, "upload"
+    )
 
     def too_many(detail: str) -> JSONResponse:
         return JSONResponse(
@@ -145,35 +126,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         path = request.url.path.rstrip("/") or "/"
         client = _client_ip(request)
         now = time.time()
+        limiter = None
         if request.method == "POST" and path in {"/api/ask", "/api/search"}:
-            if not consume(rate_windows, client, settings.rate_limit_per_minute, now):
+            limiter = rate_limiter
+            if not limiter.allow(client, now):
                 return too_many(
                     "Rate limit exceeded for this demo. Please wait a minute and retry."
                 )
         elif request.method == "POST" and path == "/api/documents/upload":
-            if not consume(
-                upload_windows, client, settings.upload_rate_limit_per_minute, now
-            ):
+            limiter = upload_limiter
+            if not limiter.allow(client, now):
                 return too_many(
                     "Upload rate limit exceeded. Please wait a minute and retry."
                 )
         elif request.method == "POST" and path.endswith("/reindex"):
-            if not consume(
-                upload_windows, client, settings.upload_rate_limit_per_minute, now
-            ):
+            limiter = upload_limiter
+            if not limiter.allow(client, now):
                 return too_many(
                     "Re-index rate limit exceeded. Please wait a minute and retry."
                 )
         elif request.method == "DELETE" and path.startswith("/api/documents/"):
-            if not consume(
-                upload_windows, client, settings.upload_rate_limit_per_minute, now
-            ):
+            limiter = upload_limiter
+            if not limiter.allow(client, now):
                 return too_many(
                     "Delete rate limit exceeded. Please wait a minute and retry."
                 )
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        if limiter is not None:
+            response.headers["X-RateLimit-Backend"] = limiter.backend
         return response
 
     @app.middleware("http")
@@ -298,14 +280,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "min_chunk_size": 200,
                 "max_documents": "uploads are private to the browser session",
                 "rate_limit_per_minute": settings.rate_limit_per_minute,
-                "persistence": "SQLite + Chroma under DATA_DIR; ephemeral /tmp on Vercel, durable with a mounted volume",
+                "rate_limit_backend": rate_limiter.backend,
+                "upload_ttl_hours": settings.upload_ttl_hours,
+                "snapshot_configured": bool(settings.snapshot_path),
+                "persistence": (
+                    "SQLite + Chroma under DATA_DIR. Vercel /tmp is ephemeral; "
+                    "export POST /api/admin/snapshot and restore it after a redeploy, "
+                    "or set SNAPSHOT_PATH to a mounted volume."
+                ),
             },
         }
 
     @app.get("/api/demo", response_model=DemoInfoResponse, tags=["demo"])
-    def demo_info() -> dict[str, Any]:
+    def demo_info(request: Request) -> dict[str, Any]:
         state: RAGState = app.state.rag
-        counts = state.db.counts()
+        # Keep the count consistent with /api/documents and /api/stats.
+        counts = state.db.counts(
+            owner_token=None
+            if _is_admin(request, settings)
+            else request.state.session_id
+        )
         return {
             "documents": counts["documents"],
             "chunks": counts["chunks"],
@@ -494,6 +488,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         state.ingestion.rebuild_all()
         return {"rebuilt": True, "chunks": state.db.counts()["chunks"]}
 
+    @app.post("/api/admin/gc", tags=["system"])
+    def admin_gc(request: Request) -> dict[str, Any]:
+        state: RAGState = app.state.rag
+        if not _is_admin(request, settings):
+            raise HTTPException(status_code=403, detail="Admin token missing or invalid.")
+        result = state.ingestion.garbage_collect()
+        return {"collected": True, **result, "chunks": state.db.counts()["chunks"]}
+
+    @app.get("/api/admin/snapshot", tags=["system"])
+    def admin_export_snapshot(request: Request) -> dict[str, Any]:
+        """Export the whole corpus as portable JSON.
+
+        This is the durability path for ephemeral hosts: download the snapshot,
+        then POST it back after a redeploy. Vectors are rebuilt from chunks.
+        """
+        state: RAGState = app.state.rag
+        if not _is_admin(request, settings):
+            raise HTTPException(status_code=403, detail="Admin token missing or invalid.")
+        return state.export_snapshot()
+
+    @app.post("/api/admin/snapshot", tags=["system"])
+    def admin_import_snapshot(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+        """Replace the corpus with a previously exported snapshot."""
+        state: RAGState = app.state.rag
+        if not _is_admin(request, settings):
+            raise HTTPException(status_code=403, detail="Admin token missing or invalid.")
+        try:
+            result = state.import_snapshot(payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"restored": True, **result, "chunks": state.db.counts()["chunks"]}
+
     # ------------------------------------------------------------- SPA static
     if STATIC_DIR.exists() and (STATIC_DIR / "index.html").exists():
         app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="frontend")
@@ -510,14 +536,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 
 def _client_ip(request: Request) -> str:
+    # Vercel overwrites these with the client address, and x-vercel-forwarded-for
+    # survives a proxy placed in front of Vercel, so it is the best value there.
+    for header in ("x-vercel-forwarded-for", "x-real-ip"):
+        candidate = _valid_ip(request.headers.get(header))
+        if candidate:
+            return candidate
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
         # The last hop is the one appended by the trusted proxy. Taking the
         # first value lets a client spoof its own limiter bucket.
         parts = [part.strip() for part in forwarded.split(",") if part.strip()]
-        if parts:
+        if parts and _valid_ip(parts[-1]):
             return parts[-1]
     return request.client.host if request.client else "unknown"
+
+
+def _valid_ip(value: str | None) -> str | None:
+    """Return ``value`` when it is a single IP address, else ``None``.
+
+    Unvalidated header values would otherwise become unbounded limiter keys.
+    """
+    candidate = (value or "").strip()
+    if not candidate:
+        return None
+    try:
+        ipaddress.ip_address(candidate)
+    except ValueError:
+        return None
+    return candidate
 
 
 def _document_out(document: dict[str, Any], duplicate: bool = False) -> DocumentOut:

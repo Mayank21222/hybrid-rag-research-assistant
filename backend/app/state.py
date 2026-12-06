@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 from pathlib import Path
 
@@ -43,6 +44,8 @@ class RAGState:
         )
         self.answerer = AnswerGenerator(settings, self.db, self.retriever)
         self.startup_notes: list[str] = []
+        self.gc_result: dict[str, int] = {}
+        self._restore_snapshot_if_empty()
         self._prepare()
 
     def _prepare(self) -> None:
@@ -80,6 +83,69 @@ class RAGState:
             except Exception as exc:
                 self.startup_notes.append(f"Vector rebuild failed: {exc}")
         self.retriever.rebuild()
+        try:
+            self.gc_result = self.ingestion.garbage_collect()
+        except Exception as exc:
+            self.startup_notes.append(f"Startup garbage collection failed: {exc}")
+        else:
+            if any(self.gc_result.values()):
+                self.startup_notes.append(
+                    "Garbage collection removed "
+                    f"{self.gc_result['removed_documents']} expired document(s), "
+                    f"{self.gc_result['orphan_chunks']} orphan chunk(s), "
+                    f"{self.gc_result['pruned_vectors']} stale vector(s) and "
+                    f"{self.gc_result['removed_files']} orphan file(s)."
+                )
+
+    def _restore_snapshot_if_empty(self) -> None:
+        """Restore a JSON snapshot into an empty database.
+
+        On a host with a mounted volume this makes a redeploy recover the
+        corpus. On ephemeral storage the file is only useful for a restart of
+        the same instance, which is still better than losing queued uploads.
+        """
+        path = self.settings.snapshot_path
+        if not path:
+            return
+        path = Path(path)
+        if not path.exists():
+            return
+        try:
+            if self.db.counts()["documents"] > 0:
+                return
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            result = self.import_snapshot(payload, rebuild=False)
+            self.startup_notes.append(
+                f"Restored {result['documents']} document(s) and "
+                f"{result['chunks']} chunk(s) from {path}."
+            )
+        except Exception as exc:
+            self.startup_notes.append(f"Snapshot restore failed: {exc}")
+
+    def export_snapshot(self, write_to_disk: bool = True) -> dict:
+        snapshot = self.db.export_snapshot()
+        if write_to_disk and self.settings.snapshot_path:
+            path = Path(self.settings.snapshot_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps(snapshot, ensure_ascii=False) + "\n", encoding="utf-8"
+            )
+            snapshot["written_to"] = str(path)
+        return snapshot
+
+    def import_snapshot(self, payload: dict, rebuild: bool = True) -> dict:
+        result = self.db.import_snapshot(payload)
+        if rebuild:
+            self.ingestion.rebuild_all()
+            # An import replaces every row, so a snapshot taken without the
+            # public demo documents would otherwise hide the demo until the
+            # next process start.
+            if self.settings.demo_seed:
+                seeded = ensure_demo_documents(self.settings, self.db, self.ingestion)
+                if seeded.get("seeded"):
+                    result["demo_documents_seeded"] = seeded["seeded"]
+            self.retriever.rebuild()
+        return result
 
     def _recover_interrupted_documents(self) -> None:
         """Retry documents left queued or processing by a dead process."""
