@@ -181,11 +181,11 @@ def test_snapshot_import_restores_the_public_demo_corpus(settings, tmp_path):
 def test_snapshot_autosaves_after_upload_and_delete(settings, tmp_path):
     import json
 
-    snapshot_path = tmp_path / "autosave.json"
-    settings.snapshot_path = snapshot_path
+    from app.main import create_app
     from fastapi.testclient import TestClient
 
-    from app.main import create_app
+    snapshot_path = tmp_path / "autosave.json"
+    settings.snapshot_path = snapshot_path
 
     with TestClient(create_app(settings)) as client:
         response = client.post(
