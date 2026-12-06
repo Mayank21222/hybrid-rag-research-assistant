@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import threading
 import time
-import urllib.request
 from pathlib import Path
 
 from .bm25_index import BM25Index
@@ -50,7 +49,6 @@ class RAGState:
         # Serialises snapshot writes from concurrent uploads.
         self._snapshot_lock = threading.Lock()
         self._restore_snapshot_if_empty()
-        self._restore_remote_snapshot_if_empty()
         self._prepare()
 
     def _prepare(self) -> None:
@@ -127,88 +125,20 @@ class RAGState:
         except Exception as exc:
             self.startup_notes.append(f"Snapshot restore failed: {exc}")
 
-    def _upstash_configured(self) -> bool:
-        return bool(
-            self.settings.upstash_redis_rest_url
-            and self.settings.upstash_redis_rest_token
-        )
-
-    def _remote_snapshot_url(self, command: str) -> str:
-        return f"{self.settings.upstash_redis_rest_url.rstrip('/')}/{command}"
-
-    def _remote_snapshot_get(self) -> dict | None:
-        if not self._upstash_configured():
-            return None
-        request = urllib.request.Request(
-            self._remote_snapshot_url("get/hybrid-rag:snapshot"),
-            headers={
-                "Authorization": f"Bearer {self.settings.upstash_redis_rest_token}"
-            },
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=5) as response:
-                payload = json.loads(response.read())
-            value = payload.get("result") if isinstance(payload, dict) else None
-            if not value:
-                return None
-            return json.loads(value)
-        except Exception:
-            return None
-
-    def _remote_snapshot_set(self, snapshot: dict) -> None:
-        if not self._upstash_configured():
-            return
-        body = json.dumps(
-            [["SET", "hybrid-rag:snapshot", json.dumps(snapshot, ensure_ascii=False)]]
-        ).encode("utf-8")
-        request = urllib.request.Request(
-            self._remote_snapshot_url("pipeline"),
-            data=body,
-            headers={
-                "Authorization": f"Bearer {self.settings.upstash_redis_rest_token}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=10):
-                pass
-        except Exception as exc:
-            self.startup_notes.append(f"Remote snapshot save failed: {exc}")
-
-    def _restore_remote_snapshot_if_empty(self) -> None:
-        if not self._upstash_configured():
-            return
-        if self.db.counts()["documents"] > 0:
-            return
-        payload = self._remote_snapshot_get()
-        if not payload:
-            return
-        try:
-            result = self.import_snapshot(payload, rebuild=False)
-            self.startup_notes.append(
-                f"Restored {result['documents']} document(s) from the remote snapshot."
-            )
-        except Exception as exc:
-            self.startup_notes.append(f"Remote snapshot restore failed: {exc}")
-
     def autosave_snapshot(self) -> None:
-        """Keep ``SNAPSHOT_PATH`` and the remote snapshot current.
+        """Keep ``SNAPSHOT_PATH`` current after the corpus changes.
 
-        Restore only reads them when the database is empty, so without this a
-        host with a mounted volume or a shared store still lost every upload
-        on restart unless the operator remembered to export first. Writes the
-        whole corpus (documents plus chunks, no vectors); a failure is recorded
-        in the startup notes instead of failing the request that triggered it.
+        Restore only reads the file when the database is empty, so without
+        this a host with a mounted volume still lost every upload on restart
+        unless the operator remembered to export first. Writes the whole
+        corpus (documents plus chunks, no vectors); a failure is recorded in
+        the startup notes instead of failing the request that triggered it.
         """
-        if not self.settings.snapshot_path and not self._upstash_configured():
+        if not self.settings.snapshot_path:
             return
         try:
             with self._snapshot_lock:
-                snapshot = self.export_snapshot(
-                    write_to_disk=bool(self.settings.snapshot_path)
-                )
-                self._remote_snapshot_set(snapshot)
+                self.export_snapshot()
         except Exception as exc:
             self.startup_notes.append(f"Snapshot autosave failed: {exc}")
 

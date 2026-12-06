@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-import json
 import logging
 import threading
 import time
-import urllib.request
 from collections import defaultdict, deque
 from typing import Protocol
 
@@ -115,73 +113,8 @@ class RedisRateLimiter:
             return self._fallback.allow(client, now)
 
 
-class UpstashRateLimiter:
-    """Shared fixed-window counter backed by Upstash REST Redis.
-
-    Uses the REST pipeline so it works on serverless hosts without a TCP
-    connection or an extra dependency. Falls back to the in-process window on
-    any transport or parse error.
-    """
-
-    backend = "upstash"
-
-    def __init__(
-        self,
-        url: str,
-        token: str,
-        limit: int,
-        prefix: str,
-        timeout_seconds: float = 2.0,
-    ):
-        self.limit = max(1, limit)
-        self.url = url.rstrip("/")
-        self.token = token
-        self.prefix = prefix
-        self.timeout = timeout_seconds
-        self._fallback = MemoryRateLimiter(limit)
-
-    def allow(self, client: str, now: float | None = None) -> bool:
-        if now is None:
-            now = time.time()
-        window = int(now // 60)
-        key = f"{self.prefix}:{client}:{window}"
-        try:
-            body = json.dumps([["INCR", key], ["EXPIRE", key, 61]]).encode()
-            request = urllib.request.Request(
-                f"{self.url}/pipeline",
-                data=body,
-                headers={
-                    "Authorization": f"Bearer {self.token}",
-                    "Content-Type": "application/json",
-                },
-                method="POST",
-            )
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                payload = json.loads(response.read())
-            count = int((payload[0] or {}).get("result", 0))
-            return count <= self.limit
-        except Exception as exc:  # pragma: no cover - depends on deployment
-            logger.warning(
-                "Upstash rate limit check failed (%s); using the in-memory fallback.",
-                exc,
-            )
-            return self._fallback.allow(client, now)
-
-
 def build_rate_limiter(settings: Settings, limit: int, name: str) -> RateLimiter:
     backend = settings.rate_limit_backend
-    if (
-        (backend in {"auto", "upstash"})
-        and settings.upstash_redis_rest_url
-        and settings.upstash_redis_rest_token
-    ):
-        return UpstashRateLimiter(
-            settings.upstash_redis_rest_url,
-            settings.upstash_redis_rest_token,
-            limit,
-            prefix=f"hybrid-rag:{settings.app_env}:{name}",
-            timeout_seconds=settings.redis_timeout_seconds,
-        )
     if backend in {"auto", "redis"} and settings.redis_url:
         return RedisRateLimiter(
             settings.redis_url,
