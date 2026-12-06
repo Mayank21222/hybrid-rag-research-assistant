@@ -38,6 +38,12 @@ backend/data/*
 .vscode/
 *.swp
 
+# Playwright UI-test artifacts
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+frontend/.last-run.json
+
 # Screenshot work files
 screenshots/*.raw.png
 .vercel

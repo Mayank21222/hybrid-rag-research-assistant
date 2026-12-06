@@ -11,6 +11,11 @@ numpy>=1.26,<2.3
 bm25s>=0.2.13,<0.3
 chromadb>=0.6,<1.2
 sentence-transformers>=3.0,<6.0
-fastembed>=0.4,<0.8
+# transformers requires huggingface-hub>=2.4, while fastembed pins <2.0. The
+# full profile therefore uses Sentence Transformers only and does not install
+# fastembed; the serverless profile (requirements.txt) is the opposite. Mixing
+# both in one environment silently leaves hub 1.x installed, and
+# sentence-transformers then fails at import with a version error.
+huggingface-hub>=2.4,<3.0
 # Optional shared rate-limit backend; the app falls back to memory if absent.
 redis>=5.0,<7.0

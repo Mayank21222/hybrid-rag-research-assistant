@@ -27,6 +27,13 @@ export class ApiError extends Error {
   }
 }
 
+/** True when retrying the same request later is reasonable. */
+export function isTransientError(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  if (error.code === "cancelled") return false;
+  return error.status === 0 || error.status === 429 || error.status >= 500;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Session                                                                    */
 /* -------------------------------------------------------------------------- */

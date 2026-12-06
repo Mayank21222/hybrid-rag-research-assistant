@@ -1,0 +1,48 @@
+name: Warm demo
+
+# A fresh Vercel instance must download the ONNX weights and embed the demo
+# corpus before /api/health can answer. This keeps a warm instance available
+# between visits instead of making the next visitor pay that cost.
+#
+# This reduces the cold-start cost; it cannot remove it (Vercel may still
+# recycle the instance, and GitHub schedules are best-effort). The app also
+# paints its shell immediately and reports "Connecting" while the API warms.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: warm-demo
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Warm the retrieval stack
+        env:
+          BASE_URL: ${{ vars.LIVE_BASE_URL || 'https://hybrid-rag-research-assistant.vercel.app' }}
+        run: |
+          set -euo pipefail
+          for path in /api/health /api/stats /api/config /api/demo; do
+            code=$(curl -s -o /tmp/warm.out -w '%{http_code}' \
+              --max-time 120 --retry 2 --retry-delay 5 "$BASE_URL$path" || true)
+            echo "$path -> $code"
+            if [ "$code" != "200" ]; then
+              echo "Warm-up request failed for $path"
+              cat /tmp/warm.out || true
+              exit 1
+            fi
+          done
+          python3 - <<'EOF'
+          import json
+          with open("/tmp/warm.out") as handle:
+              data = json.load(handle)
+          print("ready:", data.get("documents"), "documents,", data.get("chunks"), "chunks")
+          EOF

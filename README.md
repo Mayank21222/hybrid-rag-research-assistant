@@ -50,6 +50,7 @@ The header's **Live API** pill and docs icon open this drawer instead of leaving
 - **Refresh is a real refresh.** The Corpus button shows an in-flight spinner, forces a live reload (bypassing the 5 s response cache), refreshes the corpus counters and stamps the list with the time of the last successful read. A failed refresh keeps the previous list on screen and reports the error.
 - **Requests are bounded and cancellable.** Every API call has a timeout (30 s for metadata, 90–120 s for retrieval and indexing), in-flight GETs are deduplicated, and a new question cancels the previous one. A failed answer offers **Try again**; an unreachable API raises a banner with a retry action and keeps polling health in the background.
 - **Retry indexing is synchronous.** `POST /api/documents/{id}/reindex?wait=true` indexes inside the request and returns the finished document, so retrying a document stuck at `queued` cannot be lost with a recycled serverless instance the way a post-response background task can.
+- **Failed work is queued, not lost.** A question or upload that fails on a dropped connection, timeout, `429` or `5xx` is written to IndexedDB in the browser. A saved question retries every 20 s and as soon as the browser reports it is online; a saved upload retries when the API recovers, with a visible pending count and a Retry action. Items are removed only after they succeed, and a permanent `4xx` rejection is shown instead of being retried forever. The queue is per browser, not per account: clearing site data removes it.
 
 ## The problem
 
@@ -126,15 +127,16 @@ backend/
     db.py            SQLite schema and queries
     embeddings.py    Sentence Transformers, FastEmbed, Gemini, hashing
   tests/             38 automated tests + 2 live smoke tests
+frontend/tests/      5 Playwright UI tests (mocked API, no backend needed)
   evaluation/        golden set (48 questions), runner, results
   data/demo_docs/    14 synthetic public documents
 frontend/            React + Vite SPA (Ask, Corpus, Evaluation, Architecture)
-scripts/             frontend build helper, screenshot capture (Playwright), demo PDF
+scripts/             frontend build helper, warm-up, screenshot capture (Playwright), demo PDF
 Dockerfile           multi-stage build: React -> FastAPI -> one image
 docker-compose.yml   local production-equivalent stack
 vercel.json          Vercel service and routing configuration
 requirements.txt     slim serverless dependency set (no PyTorch)
-.github/workflows/   lint, tests, frontend build, live smoke test
+.github/workflows/   lint, tests, UI tests, frontend build, warm-up schedule, live smoke test
 ```
 
 ## API
@@ -204,17 +206,22 @@ cd backend && uvicorn app.main:app --reload --port 8000
 cd frontend && npm install && npm run dev   # http://localhost:5173, proxies /api
 ```
 
+The two requirement files are intentionally exclusive. `fastembed` pins `huggingface-hub<2`, while `transformers` (used by `sentence-transformers`) requires `huggingface-hub>=2.4,<3.0`. `requirements-full.txt` therefore installs Sentence Transformers only and `requirements.txt` installs FastEmbed only. Installing both into one virtualenv leaves hub 1.x installed, and the dense path then fails at import with a version error even though the serverless deployment is fine.
+
 Production-style single origin:
 
 ```bash
 docker compose up --build   # http://localhost:8000
 ```
 
-Tests and lint:
+Tests and lint (CI runs all three jobs, including the mocked-API UI suite):
 
 ```bash
 cd backend && python -m pytest -q && ruff check .
 cd frontend && npm run typecheck && npm run build
+
+# UI regression tests: production build + mocked API, no Python backend needed
+cd frontend && npx playwright install chromium && npm run test:ui
 ```
 
 ## Deployment
@@ -222,6 +229,7 @@ cd frontend && npm run typecheck && npm run build
 The public instance runs on **Vercel** as one Python Function (FastAPI), with the built React SPA served from the same project.
 
 - **Frontend:** the React SPA is built and committed. The function serves hashed assets with `Cache-Control: immutable` and the shell with a 60 s edge TTL, so Vercel's CDN answers repeat visits without touching the function. API routes are `private, no-store` because they carry the session cookie. Fonts load asynchronously, so a slow or blocked font host cannot hold up the first paint.
+- **Cold-start mitigation:** `.github/workflows/warm.yml` pings `/api/health`, `/api/stats`, `/api/config` and `/api/demo` every five minutes (and on manual dispatch), so the expensive model/index init usually happens before a visitor arrives. `bash scripts/warm_deployment.sh` does the same immediately after a release. This reduces the cost but cannot remove it: Vercel may still recycle the instance, and scheduled workflows are best-effort.
 - **Measured page load:** 1.1 s desktop and 0.5 s mobile emulation (Chromium, `bom1`), down from 1.3 s and 1.6 s before the assets were cacheable; with the Google Fonts host blocked the document still reached `DOMContentLoaded` in 0.2 s using the fallback stack.
 - **Backend:** the FastAPI app is exported as a single Vercel Function through `[tool.vercel] entrypoint = "backend.app.main:app"`. The bundle is **487 MB** (Vercel's Python limit is 500 MB), with 2 GB memory and a 300 s maximum duration on Fluid compute.
 - **Inference:** answer generation uses **Gemini** (`gemini-3.5-flash-lite`) with a verified-citation response schema; retrieval embeddings run locally in the function. Nothing depends on a laptop or a local Ollama instance. Gemini free-tier limits or malformed model output fall back to the labelled extractive path.
@@ -317,7 +325,7 @@ A fifth defect was introduced by the session-scoped deduplication change itself.
 
 - **No durable persistence on Vercel Free:** uploaded documents and the index do not survive a restart or redeploy; the demo corpus is reseeded. Mitigated, not solved: `SNAPSHOT_PATH` + the admin export/import endpoints let you carry the corpus across a redeploy, but the automatic fix is an external metadata/vector store.
 - Demo corpus is **synthetic**; metrics are on that corpus, not on external documents.
-- **Cold start:** a new function instance downloads the ONNX weights (~90 MB) and re-embeds 14 documents; the first request after a fresh deployment measured **11.8 s**. The retrieval stack now starts on the first API call instead of in a startup hook, and the shell is edge-cached, so that delay no longer blocks the page: it paints immediately and shows `Connecting` while the indexes warm up.
+- **Cold start:** a new function instance downloads the ONNX weights (~90 MB) and re-embeds 14 documents; the first request after a fresh deployment measured **11.8 s**. The retrieval stack starts on the first API call instead of in a startup hook, the shell is edge-cached, and a scheduled warm-up workflow plus `scripts/warm_deployment.sh` move the init off the visitor's path. The delay is reduced, not eliminated: an instance that Vercel has recycled still warms on its next request, so the UI paints immediately and shows `Connecting` while the indexes are rebuilt.
 - **Reranker disabled** in the public deployment; enabled locally. The FastEmbed + PyTorch cross-encoder combination is deliberately not exercised in production.
 - **Gemini free-tier limits:** transport/rate-limit failures or malformed citation JSON trigger the labelled extractive fallback; an explicit model verdict that the context is insufficient triggers abstention, not a guessed extractive answer. Generated answers add ~1.8 s of latency.
 - **No OCR:** image-only PDFs are rejected with an explicit "needs OCR / no text layer" status rather than silently producing empty chunks.

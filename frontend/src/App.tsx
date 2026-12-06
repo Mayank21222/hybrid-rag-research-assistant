@@ -27,9 +27,18 @@ import {
   cachedGet,
   formatBytes,
   formatDate,
+  isTransientError,
   modeLabel,
   percent,
 } from "./api";
+import {
+  pendingQuestions,
+  pendingUploads,
+  remove as removeQueued,
+  saveQuestion,
+  saveUpload,
+} from "./offline";
+import type { PendingQuestion } from "./offline";
 import type {
   AnswerResponse,
   ChunkOut,
@@ -196,6 +205,22 @@ export default function App() {
     };
   }, []);
 
+  // Browser connectivity is a faster signal than the 60 s health poll: use it
+  // to clear the banner and immediately retry anything in the offline queue.
+  useEffect(() => {
+    const back = () => {
+      setOffline(false);
+      void refreshMeta(true);
+    };
+    const gone = () => setOffline(true);
+    window.addEventListener("online", back);
+    window.addEventListener("offline", gone);
+    return () => {
+      window.removeEventListener("online", back);
+      window.removeEventListener("offline", gone);
+    };
+  }, [refreshMeta]);
+
   const navigate = (next: Tab) => {
     if (next === tab) {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -299,6 +324,7 @@ export default function App() {
                 config={config}
                 demo={demo}
                 stats={stats}
+                online={!offline}
                 onStatsUpdate={refreshStats}
               />
             </AppErrorBoundary>
@@ -309,6 +335,7 @@ export default function App() {
             <AppErrorBoundary>
               <CorpusPage
                 active={tab === "corpus"}
+                online={!offline}
                 stats={stats}
                 onStatsUpdate={refreshStats}
               />
@@ -357,12 +384,14 @@ function AskPage({
   config,
   demo,
   stats,
+  online,
   onStatsUpdate,
 }: {
   health: Health | null;
   config: Config | null;
   demo: DemoInfo | null;
   stats: Stats | null;
+  online: boolean;
   onStatsUpdate: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -378,8 +407,74 @@ function AskPage({
   const requestRef = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
   const lastRunRef = useRef<{ kind: "ask" | "search"; prompt: string } | null>(null);
+  const [queued, setQueued] = useState<PendingQuestion | null>(null);
+  const [queueNote, setQueueNote] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
+
+  useEffect(() => {
+    void pendingQuestions().then((list) => {
+      if (!list[0]) return;
+      setQueued(list[0]);
+      setQueueNote("A saved question is waiting for the API.");
+    });
+  }, []);
+
+  // Retry a stored question when connectivity returns, and keep trying every
+  // 20 s while it is queued. The item is deleted only after a successful run.
+  useEffect(() => {
+    if (!queued || !online || loading) return;
+    let cancelled = false;
+    const attempt = async () => {
+      try {
+        setQueueNote("Retrying the saved question…");
+        const result =
+          queued.kind === "ask"
+            ? await api.ask(queued.query, queued.mode, queued.topK)
+            : await api.search(queued.query, queued.mode, queued.topK);
+        if (cancelled) return;
+        await removeQueued(queued.id);
+        setQueued(null);
+        setQueueNote(null);
+        setError(null);
+        setQuery(queued.query);
+        setMode(queued.mode);
+        setTopK(queued.topK);
+        setActiveCitation(null);
+        if (queued.kind === "ask") {
+          setAnswer(result as AnswerResponse);
+          onStatsUpdate();
+        } else {
+          setSearch(result as SearchResponse);
+        }
+        window.setTimeout(
+          () => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+          60,
+        );
+      } catch (err) {
+        if (cancelled) return;
+        setQueueNote(
+          isTransientError(err)
+            ? "Still unreachable — the question is saved and will retry."
+            : err instanceof Error
+              ? err.message
+              : "The saved question could not be retried.",
+        );
+      }
+    };
+    const timer = window.setTimeout(attempt, 1600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [queued, online, loading, retryTick, onStatsUpdate]);
+
+  useEffect(() => {
+    if (!queued) return;
+    const timer = window.setInterval(() => setRetryTick((tick) => tick + 1), 20_000);
+    return () => window.clearInterval(timer);
+  }, [queued]);
   // Keep the selected-strategy pill aligned with whichever button is active,
   // including when the picker wraps to two columns on narrow screens.
   const { rect: indicator, ready: slideReady } = useSlidingIndicator(
@@ -432,10 +527,25 @@ function AskPage({
         setSearch(result);
         reveal();
       }
+      if (queued) {
+        void removeQueued(queued.id);
+        setQueued(null);
+        setQueueNote(null);
+      }
     } catch (err) {
       if (ticket !== requestRef.current) return;
       if (err instanceof ApiError && err.code === "cancelled") return;
-      setError(err instanceof Error ? err.message : "The request failed.");
+      const message = err instanceof Error ? err.message : "The request failed.";
+      setError(message);
+      // A dropped connection, timeout or server error must not throw the
+      // question away: keep it in IndexedDB and retry automatically.
+      if (isTransientError(err)) {
+        const saved = await saveQuestion({ kind, query: prompt, mode, topK });
+        if (saved) {
+          setQueued(saved);
+          setQueueNote("Saved in this browser — retrying automatically when the API responds.");
+        }
+      }
     } finally {
       if (ticket === requestRef.current) setLoading(null);
     }
@@ -589,6 +699,11 @@ function AskPage({
         </div>
 
         <div ref={resultRef} className="result-anchor">
+          {queueNote && (
+            <div className="inline-message warn" role="status" aria-live="polite">
+              {queueNote}
+            </div>
+          )}
           {error && (
             <div className="error-card" role="alert">
               <AlertIcon />
@@ -1024,10 +1139,12 @@ function LoadingCard({ kind }: { kind: "ask" | "search" }) {
 
 function CorpusPage({
   active,
+  online,
   stats,
   onStatsUpdate,
 }: {
   active: boolean;
+  online: boolean;
   stats: Stats | null;
   onStatsUpdate: (force?: boolean) => void;
 }) {
@@ -1054,8 +1171,11 @@ function CorpusPage({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [reindexingId, setReindexingId] = useState<string | null>(null);
   const [queueStalled, setQueueStalled] = useState(false);
+  const [pendingUploadCount, setPendingUploadCount] = useState(0);
+  const [retryingUploads, setRetryingUploads] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const cancelDeleteRef = useRef<HTMLButtonElement | null>(null);
+  const uploadFlushRef = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -1083,9 +1203,69 @@ function CorpusPage({
     }
   }, [load, onStatsUpdate, refreshing]);
 
+  const refreshPending = useCallback(async () => {
+    const list = await pendingUploads();
+    setPendingUploadCount(list.length);
+    return list;
+  }, []);
+
+  const flushUploads = useCallback(async () => {
+    if (uploadFlushRef.current) return;
+    const list = await refreshPending();
+    if (!list.length) return;
+    uploadFlushRef.current = true;
+    setRetryingUploads(true);
+    setError(null);
+    setMessage(null);
+    try {
+      for (const item of list) {
+        const form = new FormData();
+        form.append("file", item.blob, item.filename);
+        if (item.title.trim()) form.append("title", item.title);
+        form.append("chunk_size", String(item.chunkSize));
+        form.append("chunk_overlap", String(item.chunkOverlap));
+        form.append("wait", "false");
+        try {
+          const result = await api.upload(form);
+          await removeQueued(item.id);
+          setMessage(
+            result.duplicate
+              ? `Duplicate detected — reused “${result.title}”.`
+              : `Retried “${result.title}”. Indexing status will update below.`,
+          );
+        } catch (err) {
+          if (isTransientError(err)) {
+            setError("The API is still unreachable. The upload stays saved in this browser.");
+            break;
+          }
+          await removeQueued(item.id);
+          setError(
+            `${item.title}: ${err instanceof Error ? err.message : "upload failed"}`,
+          );
+        }
+      }
+      await refreshPending();
+      await load();
+      onStatsUpdate(true);
+    } finally {
+      uploadFlushRef.current = false;
+      setRetryingUploads(false);
+    }
+  }, [load, onStatsUpdate, refreshPending]);
+
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    void refreshPending();
+  }, [refreshPending]);
+
+  useEffect(() => {
+    if (!online || pendingUploadCount === 0 || retryingUploads) return;
+    const timer = window.setTimeout(() => void flushUploads(), 1500);
+    return () => window.clearTimeout(timer);
+  }, [online, pendingUploadCount, retryingUploads, flushUploads]);
 
   // The page stays mounted while another tab is open. Close any overlay so a
   // hidden dialog cannot keep the body scroll-locked after the switch.
@@ -1213,7 +1393,29 @@ function CorpusPage({
       await load();
       onStatsUpdate(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
+      const detail = err instanceof Error ? err.message : "Upload failed.";
+      if (isTransientError(err)) {
+        const saved = await saveUpload({
+          blob: file,
+          filename: file.name,
+          title: title.trim(),
+          chunkSize,
+          chunkOverlap,
+        });
+        if (saved) {
+          await refreshPending();
+          setFile(null);
+          setTitle("");
+          if (inputRef.current) inputRef.current.value = "";
+          setError(
+            `${detail} The file is saved in this browser and will retry automatically.`,
+          );
+        } else {
+          setError(`${detail} It could not be saved locally either.`);
+        }
+      } else {
+        setError(detail);
+      }
     } finally {
       setUploading(false);
     }
@@ -1406,6 +1608,23 @@ function CorpusPage({
           </div>
           {message && <div className="inline-message success" role="status" aria-live="polite">{message}</div>}
           {error && <div className="inline-message error" role="alert">{error}</div>}
+          {pendingUploadCount > 0 && (
+            <div className="inline-message warn" role="status">
+              {pendingUploadCount} upload{pendingUploadCount === 1 ? "" : "s"} saved in this
+              browser.{" "}
+              <button
+                className="link-button"
+                onClick={() => void flushUploads()}
+                disabled={retryingUploads || !online}
+              >
+                {retryingUploads
+                  ? "Retrying…"
+                  : online
+                    ? "Retry now"
+                    : "Waiting for the API"}
+              </button>
+            </div>
+          )}
           {queueStalled && (
             <div className="inline-message warn" role="status">
               Indexing is taking longer than expected. The host may have recycled the worker —
