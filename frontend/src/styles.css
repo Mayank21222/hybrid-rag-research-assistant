@@ -1292,6 +1292,9 @@ p {
 
 .answer-body p {
   margin-bottom: 12px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
 }
 
 .answer-quote {
@@ -1302,6 +1305,9 @@ p {
   background: rgba(134, 227, 170, 0.055);
   color: var(--ink-soft);
   font-size: 15.5px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
 }
 
 .answer-paragraph {
@@ -1372,6 +1378,8 @@ p {
 .citation-card {
   text-align: left;
   padding: 13px;
+  min-width: 0;
+  overflow: hidden;
   border-radius: 11px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.022);
@@ -1436,6 +1444,8 @@ p {
   font-size: 13px;
   font-weight: 700;
   line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .citation-location {
@@ -1452,6 +1462,10 @@ p {
   font-size: 12px;
   line-height: 1.55;
   color: var(--ink-soft);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+  min-width: 0;
 }
 
 .citation-foot {
@@ -1463,6 +1477,13 @@ p {
   font-size: 9px;
   letter-spacing: 0.04em;
   color: var(--muted-dim);
+  min-width: 0;
+}
+
+.citation-foot > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .rejected-block {
@@ -1643,6 +1664,8 @@ p {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .passage-text.expanded {
