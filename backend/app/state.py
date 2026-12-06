@@ -240,12 +240,25 @@ class RAGState:
         }
 
     def latest_evaluation(self) -> dict | None:
-        import json
+        """Return the committed evaluation, re-reading only when the file changes.
 
+        ``/api/stats`` includes this summary and the frontend polls stats while
+        an upload indexes, so parsing the JSON on every request was avoidable
+        disk work. The mtime and size form the cache key, which also picks up a
+        regenerated run without a restart.
+        """
         path = Path(self.settings.evaluation_results_dir) / "latest.json"
-        if not path.exists():
-            return None
         try:
-            return json.loads(path.read_text(encoding="utf-8"))
+            stat = path.stat()
+        except OSError:
+            return None
+        key = (str(path), stat.st_mtime_ns, stat.st_size)
+        cached = getattr(self, "_evaluation_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
         except Exception:
             return None
+        self._evaluation_cache = (key, payload)
+        return payload

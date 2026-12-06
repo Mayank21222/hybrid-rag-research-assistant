@@ -120,6 +120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(
             status_code=429,
             content={"detail": detail, "code": "rate_limited"},
+            headers={"Retry-After": "60"},
         )
 
     @app.middleware("http")

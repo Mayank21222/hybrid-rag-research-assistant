@@ -22,7 +22,9 @@ import {
   UploadIcon,
 } from "./Icons";
 import {
+  ApiError,
   api,
+  cachedGet,
   formatBytes,
   formatDate,
   modeLabel,
@@ -112,45 +114,100 @@ class AppErrorBoundary extends Component<
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(initialTab);
+  // Pages stay mounted once visited, so returning to a tab is instant and an
+  // in-flight answer or uploaded-file state survives the switch.
+  const [visited, setVisited] = useState<Set<Tab>>(() => new Set<Tab>([initialTab()]));
   const [health, setHealth] = useState<Health | null>(null);
   const [config, setConfig] = useState<Config | null>(null);
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [metaError, setMetaError] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
   const [panel, setPanel] = useState<PanelTab | null>(null);
 
-  const refreshStats = useCallback(() => {
-    api.stats().then(setStats).catch(() => undefined);
-    api.health().then(setHealth).catch(() => undefined);
+  const refreshStats = useCallback((force = false) => {
+    api.stats(force).then(setStats).catch(() => undefined);
+    api.health(force).then(setHealth).catch(() => undefined);
+  }, []);
+
+  const refreshMeta = useCallback(async (force = true) => {
+    const results = await Promise.allSettled([
+      api.health(force),
+      api.config(force),
+      api.demo(force),
+      api.stats(force),
+    ]);
+    const [h, c, d, s] = results;
+    if (h.status === "fulfilled") setHealth(h.value);
+    if (c.status === "fulfilled") setConfig(c.value);
+    if (d.status === "fulfilled") setDemo(d.value);
+    if (s.status === "fulfilled") setStats(s.value);
+    const failed = results.filter((result) => result.status === "rejected").length;
+    setOffline(failed === results.length);
+    setMetaError(
+      failed > 0 && failed < results.length
+        ? "Some live metadata could not be loaded. The API may still be starting."
+        : null,
+    );
+    return failed === 0;
   }, []);
 
   useEffect(() => {
-    Promise.allSettled([api.health(), api.config(), api.demo(), api.stats()]).then((results) => {
-      const [h, c, d, s] = results;
-      if (h.status === "fulfilled") setHealth(h.value);
-      if (c.status === "fulfilled") setConfig(c.value);
-      if (d.status === "fulfilled") setDemo(d.value);
-      if (s.status === "fulfilled") setStats(s.value);
-      if (results.some((result) => result.status === "rejected")) {
-        setMetaError("Some live metadata could not be loaded. The API may still be starting.");
-      }
-    });
+    void refreshMeta(false);
     const interval = window.setInterval(() => {
-      api.health().then(setHealth).catch(() => undefined);
+      api
+        .health(true)
+        .then((value) => {
+          setHealth(value);
+          setOffline(false);
+        })
+        .catch(() => setOffline(true));
     }, 60_000);
-    return () => window.clearInterval(interval);
-  }, []);
+    // Warm the pages a visitor is most likely to open next. The API client
+    // caches GET responses, so the first click on Corpus or Evaluation paints
+    // with data instead of a loading skeleton.
+    const warm = window.setTimeout(() => api.prefetch(), 1200);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(warm);
+    };
+  }, [refreshMeta]);
 
   useEffect(() => {
-    const onHash = () => setTab(initialTab());
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    setVisited((current) =>
+      current.has(tab) ? current : new Set(current).add(tab),
+    );
+    document.title = `${TABS.find((item) => item.id === tab)?.label ?? "Ask"} · Hybrid RAG Research Assistant`;
+    if (!window.location.hash) {
+      window.history.replaceState(null, "", `#${tab}`);
+    }
+  }, [tab]);
+
+  useEffect(() => {
+    const sync = () => {
+      setTab(initialTab());
+      window.scrollTo({ top: 0, behavior: "auto" });
+    };
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
   }, []);
 
   const navigate = (next: Tab) => {
+    if (next === tab) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     setTab(next);
-    window.history.replaceState(null, "", `#${next}`);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (window.location.hash !== `#${next}`) {
+      // pushState keeps Back/Forward working between tabs instead of
+      // replacing the current entry the way replaceState did.
+      window.history.pushState(null, "", `#${next}`);
+    }
+    window.scrollTo({ top: 0, behavior: "auto" });
   };
 
   const healthy = health?.status === "ok";
@@ -173,6 +230,7 @@ export default function App() {
             <button
               key={item.id}
               className={`nav-link ${tab === item.id ? "active" : ""}`}
+              aria-current={tab === item.id ? "page" : undefined}
               onClick={() => navigate(item.id)}
             >
               {item.label}
@@ -214,24 +272,64 @@ export default function App() {
         </div>
       </header>
 
-      {metaError && <div className="connection-banner">{metaError}</div>}
+      {(offline || metaError) && (
+        <div
+          className={`connection-banner ${offline ? "offline" : ""}`}
+          role="status"
+          aria-live="polite"
+        >
+          <AlertIcon width={15} height={15} />
+          <span>
+            {offline
+              ? "The API is not responding. The demo may be starting up — retrying automatically."
+              : metaError}
+          </span>
+          <button className="ghost-button" onClick={() => void refreshMeta(true)}>
+            <RefreshIcon width={13} height={13} /> Retry
+          </button>
+        </div>
+      )}
 
-      <AppErrorBoundary key={tab}>
-        <main className="page-shell" key={tab}>
-          {tab === "ask" && (
-            <AskPage
-              health={health}
-              config={config}
-              demo={demo}
-              stats={stats}
-              onStatsUpdate={refreshStats}
-            />
-          )}
-          {tab === "corpus" && <CorpusPage stats={stats} onStatsUpdate={refreshStats} />}
-          {tab === "evaluation" && <EvaluationPage />}
-          {tab === "architecture" && <ArchitecturePage config={config} stats={stats} />}
-        </main>
-      </AppErrorBoundary>
+      <main className="page-shell">
+        {visited.has("ask") && (
+          <div className="tab-panel" hidden={tab !== "ask"}>
+            <AppErrorBoundary>
+              <AskPage
+                health={health}
+                config={config}
+                demo={demo}
+                stats={stats}
+                onStatsUpdate={refreshStats}
+              />
+            </AppErrorBoundary>
+          </div>
+        )}
+        {visited.has("corpus") && (
+          <div className="tab-panel" hidden={tab !== "corpus"}>
+            <AppErrorBoundary>
+              <CorpusPage
+                active={tab === "corpus"}
+                stats={stats}
+                onStatsUpdate={refreshStats}
+              />
+            </AppErrorBoundary>
+          </div>
+        )}
+        {visited.has("evaluation") && (
+          <div className="tab-panel" hidden={tab !== "evaluation"}>
+            <AppErrorBoundary>
+              <EvaluationPage />
+            </AppErrorBoundary>
+          </div>
+        )}
+        {visited.has("architecture") && (
+          <div className="tab-panel" hidden={tab !== "architecture"}>
+            <AppErrorBoundary>
+              <ArchitecturePage config={config} stats={stats} />
+            </AppErrorBoundary>
+          </div>
+        )}
+      </main>
 
       <Footer config={config} onOpenPanel={setPanel} />
 
@@ -243,7 +341,7 @@ export default function App() {
           health={health}
           config={config}
           stats={stats}
-          onRefresh={() => api.health().then(setHealth)}
+          onRefresh={() => refreshMeta(true)}
         />
       )}
     </div>
@@ -277,6 +375,11 @@ function AskPage({
   const [activeCitation, setActiveCitation] = useState<string | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
   const pickerRef = useRef<HTMLDivElement | null>(null);
+  const requestRef = useRef(0);
+  const controllerRef = useRef<AbortController | null>(null);
+  const lastRunRef = useRef<{ kind: "ask" | "search"; prompt: string } | null>(null);
+
+  useEffect(() => () => controllerRef.current?.abort(), []);
   // Keep the selected-strategy pill aligned with whichever button is active,
   // including when the picker wraps to two columns on narrow screens.
   const { rect: indicator, ready: slideReady } = useSlidingIndicator(
@@ -300,28 +403,41 @@ function AskPage({
 
   const run = async (kind: "ask" | "search", override?: string) => {
     const prompt = (override ?? query).trim();
-    if (!prompt) return;
+    // Buttons are disabled while loading, but the Ctrl/Cmd+Enter shortcut and
+    // example chips can still fire: never send the same request twice.
+    if (!prompt || loading) return;
+    const ticket = ++requestRef.current;
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    lastRunRef.current = { kind, prompt };
     setQuery(prompt);
     setLoading(kind);
     setError(null);
     setAnswer(null);
     setSearch(null);
     setActiveCitation(null);
+    const reveal = () =>
+      window.setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     try {
       if (kind === "ask") {
-        const result = await api.ask(prompt, mode, topK);
+        const result = await api.ask(prompt, mode, topK, controller.signal);
+        if (ticket !== requestRef.current) return;
         setAnswer(result);
         onStatsUpdate();
-        window.setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+        reveal();
       } else {
-        const result = await api.search(prompt, mode, topK);
+        const result = await api.search(prompt, mode, topK, controller.signal);
+        if (ticket !== requestRef.current) return;
         setSearch(result);
-        window.setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+        reveal();
       }
     } catch (err) {
+      if (ticket !== requestRef.current) return;
+      if (err instanceof ApiError && err.code === "cancelled") return;
       setError(err instanceof Error ? err.message : "The request failed.");
     } finally {
-      setLoading(null);
+      if (ticket === requestRef.current) setLoading(null);
     }
   };
 
@@ -474,11 +590,22 @@ function AskPage({
 
         <div ref={resultRef} className="result-anchor">
           {error && (
-            <div className="error-card">
+            <div className="error-card" role="alert">
               <AlertIcon />
               <div>
                 <strong>Request failed</strong>
                 <p>{error}</p>
+                {lastRunRef.current && (
+                  <button
+                    className="secondary-button"
+                    onClick={() => {
+                      const last = lastRunRef.current;
+                      if (last) void run(last.kind, last.prompt);
+                    }}
+                  >
+                    <RefreshIcon width={14} height={14} /> Try again
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -895,9 +1022,22 @@ function LoadingCard({ kind }: { kind: "ask" | "search" }) {
 /* Corpus page                                                                */
 /* -------------------------------------------------------------------------- */
 
-function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpdate: () => void }) {
-  const [documents, setDocuments] = useState<DocumentOut[]>([]);
-  const [loading, setLoading] = useState(true);
+function CorpusPage({
+  active,
+  stats,
+  onStatsUpdate,
+}: {
+  active: boolean;
+  stats: Stats | null;
+  onStatsUpdate: (force?: boolean) => void;
+}) {
+  // Render the cached list immediately when the tab was prefetched; the live
+  // request then refreshes it in the background.
+  const cachedDocuments = cachedGet<{ documents: DocumentOut[] }>("/api/documents")?.documents;
+  const [documents, setDocuments] = useState<DocumentOut[]>(cachedDocuments ?? []);
+  const [loading, setLoading] = useState(!cachedDocuments);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastLoaded, setLastLoaded] = useState<number | null>(cachedDocuments ? Date.now() : null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -912,15 +1052,17 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
   const [confirmDelete, setConfirmDelete] = useState<DocumentOut | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [reindexingId, setReindexingId] = useState<string | null>(null);
   const [queueStalled, setQueueStalled] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const cancelDeleteRef = useRef<HTMLButtonElement | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const result = await api.documents();
+      const result = await api.documents(true);
       setDocuments(result.documents);
       setError(null);
+      setLastLoaded(Date.now());
       return result.documents;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load documents.");
@@ -930,9 +1072,28 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
     }
   }, []);
 
+  const refresh = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await load();
+      onStatsUpdate(true);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load, onStatsUpdate, refreshing]);
+
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
+
+  // The page stays mounted while another tab is open. Close any overlay so a
+  // hidden dialog cannot keep the body scroll-locked after the switch.
+  useEffect(() => {
+    if (active) return;
+    setChunkDoc(null);
+    setConfirmDelete(null);
+  }, [active]);
 
   useEffect(() => {
     if (!chunkDoc) return;
@@ -1050,7 +1211,7 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
       setTitle("");
       if (inputRef.current) inputRef.current.value = "";
       await load();
-      onStatsUpdate();
+      onStatsUpdate(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
@@ -1082,7 +1243,7 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
       setConfirmDelete(null);
       setMessage(`Deleted “${doc.title}”.`);
       await load();
-      onStatsUpdate();
+      onStatsUpdate(true);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Delete failed.");
     } finally {
@@ -1098,13 +1259,22 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
     }
     setMessage(null);
     setError(null);
+    setReindexingId(doc.id);
     try {
-      await api.reindex(doc.id);
-      setMessage(`Re-index queued for “${doc.title}”.`);
+      // Synchronous on the server so the retry cannot be dropped with the
+      // function instance, which is how a document gets stuck at "queued".
+      const updated = await api.reindex(doc.id);
+      if (updated.status === "failed") {
+        setError(updated.error ?? "Re-index failed. The source file may be missing.");
+      } else {
+        setMessage(`Re-indexed “${doc.title}” (${updated.chunk_count} chunks).`);
+      }
       await load();
-      onStatsUpdate();
+      onStatsUpdate(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Re-index failed.");
+    } finally {
+      setReindexingId(null);
     }
   };
 
@@ -1215,9 +1385,24 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
               <span className="mono small">INDEXED COLLECTION</span>
               <h2>Documents</h2>
             </div>
-            <button className="icon-text-button" onClick={() => load()} disabled={loading}>
-              <RefreshIcon width={15} height={15} /> {loading ? "Refreshing…" : "Refresh"}
-            </button>
+            <div className="document-panel-actions">
+              <span className="refresh-stamp" role="status" aria-live="polite">
+                {lastLoaded ? `updated ${new Date(lastLoaded).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : "not loaded yet"}
+              </span>
+              <button
+                className="icon-text-button"
+                onClick={() => void refresh()}
+                disabled={refreshing || loading}
+                aria-busy={refreshing}
+              >
+                <RefreshIcon
+                  className={refreshing ? "spinning" : ""}
+                  width={15}
+                  height={15}
+                />
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
+            </div>
           </div>
           {message && <div className="inline-message success" role="status" aria-live="polite">{message}</div>}
           {error && <div className="inline-message error" role="alert">{error}</div>}
@@ -1236,6 +1421,7 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
                   key={doc.id}
                   doc={doc}
                   deleting={deletingId === doc.id}
+                  reindexing={reindexingId === doc.id}
                   onDelete={requestDelete}
                   onReindex={reindex}
                   onChunks={openChunks}
@@ -1361,19 +1547,25 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
 function DocumentCard({
   doc,
   deleting,
+  reindexing,
   onDelete,
   onReindex,
   onChunks,
 }: {
   doc: DocumentOut;
   deleting: boolean;
+  reindexing: boolean;
   onDelete: (doc: DocumentOut) => void;
   onReindex: (doc: DocumentOut) => void;
   onChunks: (doc: DocumentOut) => void;
 }) {
   const busy = doc.status === "queued" || doc.status === "processing";
+  const locked = busy || deleting || reindexing;
   return (
-    <article className={`document-card ${deleting ? "deleting" : ""}`} aria-busy={deleting}>
+    <article
+      className={`document-card ${deleting ? "deleting" : ""} ${reindexing ? "reindexing" : ""}`}
+      aria-busy={deleting || reindexing}
+    >
       <div className="document-icon"><FileIcon width={18} height={18} /><span>{doc.file_type.toUpperCase()}</span></div>
       <div className="document-main">
         <div className="document-title-row">
@@ -1389,8 +1581,15 @@ function DocumentCard({
           <span>{formatDate(doc.created_at)}</span>
         </div>
         {deleting && <p className="document-deleting" role="status">Deleting document and its chunks…</p>}
-        {doc.status === "processing" && (
-          <div className="progress-track"><span style={{ width: `${doc.progress}%` }} /></div>
+        {reindexing && (
+          <p className="document-deleting" role="status">
+            Re-indexing in this request — keep this tab open…
+          </p>
+        )}
+        {(doc.status === "processing" || reindexing) && (
+          <div className={`progress-track ${reindexing ? "indeterminate" : ""}`}>
+            <span style={{ width: reindexing ? undefined : `${doc.progress}%` }} />
+          </div>
         )}
         {doc.error && (
           <div className="document-error-row">
@@ -1408,24 +1607,26 @@ function DocumentCard({
           title="View chunks"
           aria-label="View chunks"
           onClick={() => onChunks(doc)}
-          disabled={deleting}
+          disabled={deleting || reindexing}
         >
           <LayersIcon width={15} height={15} />
         </button>
         <button
           className="icon-button small"
           title={
-            busy
-              ? "Wait for indexing to finish before re-indexing"
-              : doc.status === "failed"
-                ? "Retry indexing"
-                : "Re-index"
+            reindexing
+              ? "Re-indexing in progress"
+              : busy
+                ? "Wait for indexing to finish before re-indexing"
+                : doc.status === "failed"
+                  ? "Retry indexing"
+                  : "Re-index"
           }
           aria-label={doc.status === "failed" ? "Retry indexing" : "Re-index document"}
           onClick={() => onReindex(doc)}
-          disabled={busy || deleting}
+          disabled={locked}
         >
-          <RefreshIcon width={15} height={15} />
+          <RefreshIcon className={reindexing ? "spinning" : ""} width={15} height={15} />
         </button>
         {!doc.is_demo && (
           <button
@@ -1433,7 +1634,7 @@ function DocumentCard({
             title="Delete"
             aria-label="Delete document"
             onClick={() => onDelete(doc)}
-            disabled={deleting}
+            disabled={deleting || reindexing}
           >
             <TrashIcon width={15} height={15} />
           </button>
@@ -1448,12 +1649,26 @@ function DocumentCard({
 /* -------------------------------------------------------------------------- */
 
 function EvaluationPage() {
-  const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
+  const cachedEvaluation = cachedGet<Evaluation>("/api/evaluation");
+  const [evaluation, setEvaluation] = useState<Evaluation | null>(cachedEvaluation ?? null);
+  const [loading, setLoading] = useState(!cachedEvaluation);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    api.evaluation().then(setEvaluation).catch((err) => setError(err instanceof Error ? err.message : "Could not load evaluation."));
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return api
+      .evaluation(true)
+      .then((value) => setEvaluation(value))
+      .catch((err) =>
+        setError(err instanceof Error ? err.message : "Could not load evaluation."),
+      )
+      .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const best = useMemo(() => evaluation?.modes?.find((mode) => mode.mode === (evaluation.best_mode ?? "hybrid_rerank")), [evaluation]);
 
@@ -1477,7 +1692,29 @@ function EvaluationPage() {
         </div>
       </div>
 
-      {error && <div className="error-card"><AlertIcon /><div><strong>Evaluation unavailable</strong><p>{error}</p></div></div>}
+      {error && (
+        <div className="error-card">
+          <AlertIcon />
+          <div>
+            <strong>Evaluation unavailable</strong>
+            <p>{error}</p>
+            <button className="secondary-button" onClick={() => void load()} disabled={loading}>
+              <RefreshIcon width={14} height={14} className={loading ? "spinning" : ""} />
+              {loading ? "Retrying…" : "Retry"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {loading && !evaluation && (
+        <div className="loading-card" role="status">
+          <div className="loading-pulse"><GraphIcon /></div>
+          <div>
+            <strong>Loading evaluation results…</strong>
+            <p>Reading the committed 48-question run against the synthetic corpus.</p>
+          </div>
+        </div>
+      )}
 
       {evaluation && !evaluation.available && (
         <div className="empty-state">
@@ -1863,6 +2100,7 @@ const ENDPOINTS: Array<[string, string, string]> = [
   ["GET", "/api/documents", "Corpus metadata and ingestion status"],
   ["POST", "/api/documents/upload", "PDF/TXT/MD upload with chunk settings"],
   ["GET", "/api/evaluation", "Committed 48-question evaluation results"],
+  ["GET", "/api/evaluation/dataset", "The 48-question golden set"],
   ["GET", "/api/documents/{id}/chunks", "Contextual chunks and stored metadata"],
   ["GET", "/api/admin/snapshot", "Export the corpus as portable JSON (admin)"],
   ["POST", "/api/admin/snapshot", "Restore a corpus snapshot (admin)"],
@@ -1922,6 +2160,7 @@ function ApiPanel({
   const [raw, setRaw] = useState(false);
   const [copied, setCopied] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [checkedAt, setCheckedAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
@@ -1966,12 +2205,20 @@ function ApiPanel({
   }, [onClose]);
 
   const refresh = async () => {
+    if (refreshing) return;
     setRefreshing(true);
     setError(null);
     try {
-      await onRefresh();
+      const ok = await onRefresh();
+      if (ok === false) {
+        setError("The API did not answer. It may be starting up — retry in a moment.");
+      } else {
+        setCheckedAt(Date.now());
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Health check failed.");
+      setError(
+        err instanceof ApiError ? err.message : "Health check failed. Please retry.",
+      );
     } finally {
       setRefreshing(false);
     }
@@ -1984,8 +2231,24 @@ function ApiPanel({
 
   const rawText = JSON.stringify(health, null, 2);
   const copy = async () => {
+    const fallback = () => {
+      const area = document.createElement("textarea");
+      area.value = rawText;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const copiedOk = document.execCommand("copy");
+      area.remove();
+      return copiedOk;
+    };
     try {
-      await navigator.clipboard.writeText(rawText);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(rawText);
+      } else if (!fallback()) {
+        throw new Error("copy blocked");
+      }
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -2090,7 +2353,12 @@ function ApiPanel({
                   <strong>{statusLabel(health?.status)}</strong>
                   <span>uptime {formatUptime(health?.uptime_seconds)}</span>
                 </div>
-                <span className="mono small">{health?.environment ?? "loading"}</span>
+                <span className="mono small">
+                  {health?.environment ?? "loading"}
+                  {checkedAt
+                    ? ` · checked ${new Date(checkedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+                    : ""}
+                </span>
               </div>
 
               {error && (
@@ -2190,8 +2458,17 @@ function ApiPanel({
               )}
 
               <div className="panel-actions">
-                <button className="secondary-button" onClick={refresh} disabled={refreshing}>
-                  <RefreshIcon width={14} height={14} />
+                <button
+                  className="secondary-button"
+                  onClick={() => void refresh()}
+                  disabled={refreshing}
+                  aria-busy={refreshing}
+                >
+                  <RefreshIcon
+                    className={refreshing ? "spinning" : ""}
+                    width={14}
+                    height={14}
+                  />
                   {refreshing ? "Refreshing…" : "Refresh"}
                 </button>
                 <button className="ghost-button" onClick={() => setRaw(!raw)}>
