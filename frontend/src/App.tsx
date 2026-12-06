@@ -1196,11 +1196,26 @@ function CorpusPage({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const cancelDeleteRef = useRef<HTMLButtonElement | null>(null);
   const uploadFlushRef = useRef(false);
+  const deletedIdsRef = useRef<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     try {
       const result = await api.documents(true);
-      setDocuments(result.documents);
+      // Merge instead of replacing: on Vercel's stateless instances an
+      // uploaded document can be missing from one instance's /tmp store,
+      // which used to make it vanish a few seconds after upload. Keep any
+      // locally known document that the server did not return (unless it
+      // was explicitly deleted), so the current session stays consistent.
+      setDocuments((current) => {
+        const serverIds = new Set(result.documents.map((d) => d.id));
+        const merged = [...result.documents];
+        for (const doc of current) {
+          if (!serverIds.has(doc.id) && !deletedIdsRef.current.has(doc.id)) {
+            merged.push(doc);
+          }
+        }
+        return merged;
+      });
       setError(null);
       setLastLoaded(Date.now());
       return result.documents;
@@ -1407,6 +1422,10 @@ function CorpusPage({
           ? `Duplicate detected — reused “${result.title}” instead of ingesting it again.`
           : `Queued “${result.title}”. Indexing status will update below.`,
       );
+      setDocuments((current) => [
+        result,
+        ...current.filter((item) => item.id !== result.id),
+      ]);
       setFile(null);
       setTitle("");
       if (inputRef.current) inputRef.current.value = "";
@@ -1459,6 +1478,7 @@ function CorpusPage({
     setDeletingId(doc.id);
     setDeleteError(null);
     try {
+      deletedIdsRef.current.add(doc.id);
       await api.deleteDocument(doc.id);
       setDocuments((current) => current.filter((item) => item.id !== doc.id));
       if (chunkDoc?.id === doc.id) setChunkDoc(null);
@@ -1532,7 +1552,7 @@ function CorpusPage({
         <div className="corpus-stat-card">
           <span className="mono small">LIVE INDEX</span>
           <div className="corpus-numbers">
-            <div><strong>{stats?.documents ?? documents.length}</strong><span>documents</span></div>
+            <div><strong>{documents.length}</strong><span>documents</span></div>
             <div><strong>{stats?.chunks ?? "—"}</strong><span>chunks</span></div>
             <div><strong>{stats?.indexed_documents ?? "—"}</strong><span>indexed</span></div>
           </div>
