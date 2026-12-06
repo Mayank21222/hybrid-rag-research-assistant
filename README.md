@@ -257,7 +257,7 @@ The public instance runs on **Vercel** as one Python Function (FastAPI), with th
 | `ADMIN_TOKEN` | Vercel sensitive secret | unlocks demo-document deletion, re-index, `/api/admin/rebuild`, GC and the snapshot export/import |
 | `ALLOWED_ORIGINS` | `*` | public no-login demo |
 | `REDIS_URL` | unset | when set, rate-limit counters are shared across instances |
-| `OCR_SPACE_API_KEY` | unset | enables OCR for image-only PDFs via the OCR.space API |
+
 | `SNAPSHOT_PATH` | unset | optional JSON corpus snapshot, restored when the database is empty |
 | `UPLOAD_TTL_HOURS` | `168` | startup/admin garbage collection removes older uploads (`0` disables) |
 
