@@ -54,13 +54,33 @@ class Retriever:
         mode: SearchMode = "hybrid",
         top_k: int | None = None,
         rerank: bool | None = None,
+        owner_token: str | None = None,
     ) -> SearchResponse:
         started = time.perf_counter()
         top_k = min(top_k or self.settings.default_top_k, self.settings.max_top_k)
         candidates = max(self.settings.retrieval_candidates, top_k * 4)
         timings: dict[str, float] = {}
         notes: list[str] = []
-        exact_ids = self._exact_matches(query)
+        documents_by_id = {doc["id"]: doc for doc in self.db.list_documents()}
+        # Public demo documents are visible to everyone. Uploads are visible
+        # only to the session that created them; unowned rows are legacy
+        # imports used by direct backend tests and the evaluation harness.
+        if owner_token is None:
+            accessible_ids = {
+                doc["id"]
+                for doc in documents_by_id.values()
+                if doc.get("is_demo") or doc.get("owner_token") is None
+            }
+        else:
+            accessible_ids = {
+                doc["id"]
+                for doc in documents_by_id.values()
+                if doc.get("is_demo") or doc.get("owner_token") == owner_token
+            }
+        documents_by_id = {
+            doc_id: doc for doc_id, doc in documents_by_id.items() if doc_id in accessible_ids
+        }
+        exact_ids = self._exact_matches(query, documents_by_id)
 
         bm25_pairs: list[tuple[str, float]] = []
         dense_pairs: list[tuple[str, float]] = []
@@ -70,7 +90,12 @@ class Retriever:
 
         if mode in ("bm25", "hybrid", "hybrid_rerank"):
             start = time.perf_counter()
-            bm25_pairs = self.bm25.search(query, candidates)
+            raw_bm25 = self.bm25.search(query, candidates)
+            bm25_pairs = []
+            for chunk_id, score in raw_bm25:
+                row = self.bm25.get_row(chunk_id)
+                if row and row["document_id"] in documents_by_id:
+                    bm25_pairs.append((chunk_id, score))
             timings["bm25_ms"] = round((time.perf_counter() - start) * 1000, 2)
             bm25_ranks = {chunk_id: i for i, (chunk_id, _) in enumerate(bm25_pairs, start=1)}
 
@@ -78,9 +103,18 @@ class Retriever:
             start = time.perf_counter()
             try:
                 query_embedding = self.embedder.encode_query(query)
-                dense_pairs = self.vector_store.search(query_embedding, candidates)
+                raw_dense = self.vector_store.search(query_embedding, candidates)
             except Exception as exc:
                 raise RetrievalError(f"Dense retrieval is unavailable: {exc}") from exc
+            dense_rows = {
+                row["id"]: row
+                for row in self.db.get_chunks_by_ids([cid for cid, _ in raw_dense])
+            }
+            dense_pairs = [
+                (chunk_id, score)
+                for chunk_id, score in raw_dense
+                if dense_rows.get(chunk_id, {}).get("document_id") in documents_by_id
+            ]
             timings["dense_ms"] = round((time.perf_counter() - start) * 1000, 2)
             dense_ranks = {chunk_id: i for i, (chunk_id, _) in enumerate(dense_pairs, start=1)}
 
@@ -125,7 +159,11 @@ class Retriever:
         if should_rerank and candidate_ids:
             start = time.perf_counter()
             rerank_candidates = candidate_ids[: self.settings.rerank_candidates]
-            texts = [rows[cid]["contextual_text"] for cid in rerank_candidates if cid in rows]
+            # Keep the scored IDs and texts in one aligned list. Filtering
+            # texts separately from IDs would shift every later score onto the
+            # wrong chunk when a candidate has no SQLite row.
+            scored_ids = [cid for cid in rerank_candidates if cid in rows]
+            texts = [rows[cid]["contextual_text"] for cid in scored_ids]
             scores = self.reranker.score(query, texts)
             if scores is None or len(scores) != len(texts):
                 # Honest fallback: blend normalised ranker signals and lexical coverage.
@@ -133,11 +171,9 @@ class Retriever:
                     "Cross-encoder reranker is unavailable on this host; used a deterministic "
                     "hybrid score blend for hybrid_rerank."
                 )
-                top_rrf = max((rrf_scores.get(cid, 0.0) for cid in rerank_candidates), default=1.0) or 1.0
-                for chunk_id in rerank_candidates:
-                    row = rows.get(chunk_id)
-                    if not row:
-                        continue
+                top_rrf = max((rrf_scores.get(cid, 0.0) for cid in scored_ids), default=1.0) or 1.0
+                for chunk_id in scored_ids:
+                    row = rows[chunk_id]
                     lexical = lexical_coverage(query, row["text"])
                     dense = dense_map.get(chunk_id, 0.0)
                     rerank_scores[chunk_id] = (
@@ -146,7 +182,7 @@ class Retriever:
                         + 0.20 * dense
                     )
             else:
-                for chunk_id, score in zip(rerank_candidates, scores, strict=False):
+                for chunk_id, score in zip(scored_ids, scores, strict=False):
                     rerank_scores[chunk_id] = float(score)
                 notes.append("Cross-encoder reranked the top RRF candidates.")
             timings["rerank_ms"] = round((time.perf_counter() - start) * 1000, 2)
@@ -172,7 +208,7 @@ class Retriever:
             row = rows.get(chunk_id) or self.bm25.get_row(chunk_id)
             if not row:
                 continue
-            document = self.db.get_document(row["document_id"])
+            document = documents_by_id.get(row["document_id"])
             if not document:
                 continue
             if mode == "bm25":
@@ -224,7 +260,7 @@ class Retriever:
                 if not row:
                     continue
                 row = row[0]
-                document = self.db.get_document(row["document_id"])
+                document = documents_by_id.get(row["document_id"])
                 if not document:
                     continue
                 results.append(
@@ -261,17 +297,20 @@ class Retriever:
             notes=notes,
         )
 
-    def _exact_matches(self, query: str) -> list[str]:
+    def _exact_matches(
+        self, query: str, documents: dict[str, dict[str, Any]]
+    ) -> list[str]:
         identifiers = extract_identifiers(query)
         if not identifiers:
             return []
         title_hits: list[str] = []
         body_hits: list[str] = []
-        documents = {doc["id"]: doc for doc in self.db.list_documents()}
         for chunk in self.db.list_chunks():
+            if chunk["document_id"] not in documents:
+                continue
             haystack = chunk["text"].upper()
             if any(identifier in haystack for identifier in identifiers):
-                title = documents.get(chunk["document_id"], {}).get("title", "").upper()
+                title = documents[chunk["document_id"]].get("title", "").upper()
                 if any(identifier in title for identifier in identifiers):
                     title_hits.append(chunk["id"])
                 else:

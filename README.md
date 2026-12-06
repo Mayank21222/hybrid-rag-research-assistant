@@ -118,7 +118,7 @@ backend/
     ingestion.py     upload, dedupe, reindex, delete
     db.py            SQLite schema and queries
     embeddings.py    Sentence Transformers, FastEmbed, Gemini, hashing
-  tests/             20 automated tests + 2 live smoke tests
+  tests/             25 automated tests + 2 live smoke tests
   evaluation/        golden set (48 questions), runner, results
   data/demo_docs/    14 synthetic public documents
 frontend/            React + Vite SPA (Ask, Corpus, Evaluation, Architecture)
@@ -140,16 +140,20 @@ requirements.txt     slim serverless dependency set (no PyTorch)
 | GET | `/api/demo` | example questions and mode descriptions |
 | POST | `/api/search` | BM25 / dense / hybrid / hybrid_rerank with scores and timings |
 | POST | `/api/ask` | answer, citations, verification rate, injection warnings |
-| GET | `/api/documents` | corpus with status and chunk counts |
-| POST | `/api/documents/upload` | PDF/TXT/MD upload, configurable chunking, dedupe |
-| DELETE | `/api/documents/{id}` | delete a document and its chunks |
-| POST | `/api/documents/{id}/reindex` | rebuild one document's index |
-| GET | `/api/documents/{id}/chunks` | inspect chunks, context prefixes, metadata |
+| GET | `/api/documents` | demo corpus + the caller's own uploads, with status and chunk counts |
+| POST | `/api/documents/upload` | private PDF/TXT/MD upload, configurable chunking, session-scoped dedupe |
+| DELETE | `/api/documents/{id}` | delete the caller's own document; demo documents require an admin token |
+| POST | `/api/documents/{id}/reindex` | rebuild the caller's own document; demo documents require an admin token |
+| GET | `/api/documents/{id}/chunks` | inspect a demo or caller-owned document's chunks, context prefixes and metadata |
 | GET | `/api/evaluation` | latest evaluation results |
 | GET | `/api/evaluation/dataset` | the 48-question golden set |
 | POST | `/api/admin/rebuild` | rebuild all indexes (requires `X-Admin-Token`) |
 
 Interactive docs: https://hybrid-rag-research-assistant.vercel.app/docs, OpenAPI JSON: https://hybrid-rag-research-assistant.vercel.app/openapi.json.
+
+### Upload privacy and destructive actions
+
+Uploads are scoped to a browser session. The server issues an HttpOnly `rag_session` cookie; the same value can be supplied with `X-Session-Id` for non-browser clients. `GET /api/documents`, `/api/search`, `/api/ask` and the chunk inspector only see the public demo corpus plus the caller's own uploads. Deleting or re-indexing another session's document returns `404`, and demo documents return `403` unless the request carries the admin token. Re-index and delete are rate-limited like uploads, so a visitor cannot repeatedly trigger embedding work. The application no longer stores or exposes a shared recent-query log.
 
 ## Evaluation: actual results
 
@@ -230,14 +234,16 @@ The public instance runs on **Vercel** as one Python Function (FastAPI), with th
 | `LLM_PROVIDER` | `gemini` | generated answers, with extractive fallback |
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | verified against the key's model list |
 | `GEMINI_API_KEY` | Vercel sensitive secret | never committed, never sent to the browser |
+| `ADMIN_TOKEN` | optional sensitive secret | unlocks demo-document deletion, re-index and `/api/admin/rebuild` |
 | `ALLOWED_ORIGINS` | `*` | public no-login demo |
 
 ### Health and error handling
 
 - `GET /api/health` reports database, BM25, vector store, chunk-count agreement and demo-index status; the live check returns `status: ok`.
 - The header's **Live API** pill opens an in-app health drawer that renders the same payload readably: uptime, corpus counts, provider rows, pass/fail checks, startup notes, refresh, copy JSON and an optional raw view. The docs icon opens an endpoint reference from the same drawer; raw JSON is never the only way to see status.
-- If the model provider fails, answer generation falls back to the extractive path and the response says so; retrieval errors return `503` with `code: retrieval_unavailable`.
-- Rate limits: 40 requests/minute for ask/search, 10 uploads/minute per IP, per function instance.
+- If the model provider fails, answer generation falls back to the extractive path and the response says so. If the model runs but explicitly judges the evidence insufficient, the app abstains instead of replacing that verdict with an extractive answer; retrieval errors return `503` with `code: retrieval_unavailable`.
+- Startup retries documents left `queued` or `processing` by a previous instance, and failed demo documents are re-indexed rather than skipped forever.
+- Rate limits: 40 requests/minute for ask/search and 10 uploads, re-indexes or deletes/minute per IP, per function instance.
 
 ## Cost and limits
 
@@ -274,10 +280,10 @@ A fourth, structural constraint: **Railway's trial** on this account had expired
 - Demo corpus is **synthetic**; metrics are on that corpus, not on external documents.
 - **Cold start:** a new function instance downloads the ONNX weights (~90 MB) and re-embeds 14 documents; the first request after a fresh deployment measured **11.8 s**.
 - **Reranker disabled** in the public deployment; enabled locally. The FastEmbed + PyTorch cross-encoder combination is deliberately not exercised in production.
-- **Gemini free-tier limits:** rate limits, or a model refusal to emit the citation JSON, trigger the labelled extractive fallback. Generated answers add ~1.8 s of latency.
+- **Gemini free-tier limits:** transport/rate-limit failures or malformed citation JSON trigger the labelled extractive fallback; an explicit model verdict that the context is insufficient triggers abstention, not a guessed extractive answer. Generated answers add ~1.8 s of latency.
 - **No OCR:** image-only PDFs are rejected with an explicit "needs OCR / no text layer" status rather than silently producing empty chunks.
-- **Upload endpoint:** indexing runs synchronously because Vercel does not guarantee background tasks after the response.
-- **Rate limits** are per-instance, so they reset when the function is recycled.
+- **Uploads:** accepted uploads are private to the browser session, but still ephemeral on Vercel. A 202 response is followed by background indexing; if the instance is recycled between the response and the task, startup recovery retries the queued document on the next instance.
+- **Rate limits** are per-instance, so they reset when the function is recycled; stale limiter buckets are pruned, and proxied client addresses use the trusted last hop.
 - **Screenshots** are captured from the live deployment, so they reflect real latency, providers and answer labels rather than a local fixture. Re-run `scripts/refresh_screenshots.sh` after a redeploy.
 
 ## Demo script for reviewers
@@ -288,7 +294,7 @@ A fourth, structural constraint: **Railway's trial** on this account had expired
 4. Ask *"Who won the 2026 FIFA World Cup?"* — the app abstains and explains why.
 5. Open **Corpus**, then the Security Awareness Note: it contains a prompt-injection payload. Ask about it and observe the injection warning; the payload is not obeyed.
 6. Open **Evaluation** and **Architecture** for the measured table and the pipeline.
-7. Optionally upload a small PDF, TXT or Markdown file; duplicate ingestion is rejected by SHA-256.
+7. Optionally upload a small PDF, TXT or Markdown file. The upload appears only in that browser session; cross-session duplicate content is rejected by SHA-256, and the demo corpus cannot be deleted without the admin token.
 
 ## Reproduction checklist
 

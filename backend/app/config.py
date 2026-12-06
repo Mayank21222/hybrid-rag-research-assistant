@@ -64,7 +64,6 @@ class Settings(BaseSettings):
     max_top_k: int = Field(default=20, ge=1, le=50)
     retrieval_candidates: int = Field(default=20, ge=5, le=100)
     rrf_k: int = Field(default=60, ge=1, le=200)
-    answerability_min_overlap: float = 0.18
     answerability_min_dense: float = 0.28
     enable_reranker: bool = True
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
@@ -104,9 +103,10 @@ class Settings(BaseSettings):
         if self.llm_provider == "gemini":
             return bool(self.gemini_api_key or self.llm_api_key)
         if self.llm_provider == "openai":
-            return bool(self.llm_api_key)
+            return bool(self.llm_api_key or self.llm_base_url)
         if self.llm_provider == "ollama":
-            return bool(self.llm_base_url)
+            # The client defaults to http://localhost:11434 when no base URL is set.
+            return True
         return False
 
     @property

@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import hmac
+import logging
+import re
+import secrets
 import time
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
-from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -13,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import Settings, get_settings
 from .demo import DISCLAIMER, EXAMPLE_QUESTIONS
 from .extractors import ExtractionError
+from .ingestion import IngestionError
 from .models import (
     AnswerResponse,
     AskRequest,
@@ -50,10 +55,36 @@ def mode_descriptions(settings: Settings) -> dict[str, str]:
     return descriptions
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+SESSION_COOKIE = "rag_session"
+SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{20,100}$")
+logger = logging.getLogger(__name__)
+
+
+def _session_id(request: Request) -> str:
+    supplied = (
+        request.headers.get("x-session-id")
+        or request.cookies.get(SESSION_COOKIE)
+        or ""
+    ).strip()
+    if SESSION_RE.fullmatch(supplied):
+        return supplied
+    return secrets.token_urlsafe(24)
+
+
+def _is_admin(request: Request, settings: Settings) -> bool:
+    supplied = request.headers.get("x-admin-token") or ""
+    return bool(
+        settings.admin_token
+        and supplied
+        and hmac.compare_digest(supplied, settings.admin_token)
+    )
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    logging.basicConfig(
+        level=getattr(logging, settings.log_level.upper(), logging.INFO)
+    )
 
     app = FastAPI(
         title=settings.app_name,
@@ -79,42 +110,92 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     rate_windows: dict[str, deque[float]] = defaultdict(deque)
     upload_windows: dict[str, deque[float]] = defaultdict(deque)
 
+    def prune(window: deque[float], now: float) -> None:
+        while window and now - window[0] > 60:
+            window.popleft()
+
+    def prune_all(now: float) -> None:
+        if len(rate_windows) + len(upload_windows) <= 2048:
+            return
+        for mapping in (rate_windows, upload_windows):
+            for key in list(mapping):
+                prune(mapping[key], now)
+                if not mapping[key]:
+                    del mapping[key]
+
+    def consume(
+        mapping: dict[str, deque[float]], client: str, limit: int, now: float
+    ) -> bool:
+        prune_all(now)
+        window = mapping[client]
+        prune(window, now)
+        if len(window) >= limit:
+            return False
+        window.append(now)
+        return True
+
+    def too_many(detail: str) -> JSONResponse:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": detail, "code": "rate_limited"},
+        )
+
     @app.middleware("http")
     async def rate_limit(request: Request, call_next):
-        path = request.url.path
+        path = request.url.path.rstrip("/") or "/"
+        client = _client_ip(request)
+        now = time.time()
         if request.method == "POST" and path in {"/api/ask", "/api/search"}:
-            client = _client_ip(request)
-            now = time.time()
-            window = rate_windows[client]
-            while window and now - window[0] > 60:
-                window.popleft()
-            if len(window) >= settings.rate_limit_per_minute:
-                return JSONResponse(
-                    status_code=429,
-                    content={
-                        "detail": "Rate limit exceeded for this demo. Please wait a minute and retry.",
-                        "code": "rate_limited",
-                    },
+            if not consume(rate_windows, client, settings.rate_limit_per_minute, now):
+                return too_many(
+                    "Rate limit exceeded for this demo. Please wait a minute and retry."
                 )
-            window.append(now)
         elif request.method == "POST" and path == "/api/documents/upload":
-            client = _client_ip(request)
-            now = time.time()
-            window = upload_windows[client]
-            while window and now - window[0] > 60:
-                window.popleft()
-            if len(window) >= settings.upload_rate_limit_per_minute:
-                return JSONResponse(
-                    status_code=429,
-                    content={
-                        "detail": "Upload rate limit exceeded. Please wait a minute and retry.",
-                        "code": "rate_limited",
-                    },
+            if not consume(
+                upload_windows, client, settings.upload_rate_limit_per_minute, now
+            ):
+                return too_many(
+                    "Upload rate limit exceeded. Please wait a minute and retry."
                 )
-            window.append(now)
+        elif request.method == "POST" and path.endswith("/reindex"):
+            if not consume(
+                upload_windows, client, settings.upload_rate_limit_per_minute, now
+            ):
+                return too_many(
+                    "Re-index rate limit exceeded. Please wait a minute and retry."
+                )
+        elif request.method == "DELETE" and path.startswith("/api/documents/"):
+            if not consume(
+                upload_windows, client, settings.upload_rate_limit_per_minute, now
+            ):
+                return too_many(
+                    "Delete rate limit exceeded. Please wait a minute and retry."
+                )
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        return response
+
+    @app.middleware("http")
+    async def session_context(request: Request, call_next):
+        session = _session_id(request)
+        request.state.session_id = session
+        response = await call_next(request)
+        if request.url.path.startswith("/api") and request.cookies.get(
+            SESSION_COOKIE
+        ) != session:
+            secure = request.url.scheme == "https" or request.headers.get(
+                "x-forwarded-proto"
+            ) == "https"
+            response.set_cookie(
+                SESSION_COOKIE,
+                session,
+                max_age=60 * 60 * 24 * 30,
+                httponly=True,
+                samesite="lax",
+                secure=secure,
+                path="/",
+            )
         return response
 
     @app.exception_handler(ExtractionError)
@@ -134,6 +215,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.on_event("startup")
     def startup() -> None:
         app.state.rag = RAGState(settings)
+
+    def readable_document(document_id: str, request: Request) -> dict[str, Any]:
+        state: RAGState = app.state.rag
+        document = state.db.get_document(document_id)
+        if not document:
+            raise HTTPException(status_code=404, detail="Document not found.")
+        if _is_admin(request, settings):
+            return document
+        if document.get("is_demo"):
+            return document
+        if document.get("owner_token") == request.state.session_id:
+            return document
+        raise HTTPException(status_code=404, detail="Document not found.")
+
+    def mutable_document(document_id: str, request: Request) -> dict[str, Any]:
+        document = readable_document(document_id, request)
+        if _is_admin(request, settings):
+            return document
+        if document.get("is_demo"):
+            raise HTTPException(
+                status_code=403, detail="Demo documents cannot be modified."
+            )
+        return document
 
     # ------------------------------------------------------------------ meta
     @app.get("/api/health", response_model=HealthResponse, tags=["system"])
@@ -183,14 +287,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "llm_model": settings.llm_model if settings.llm_provider != "extractive" else None,
             "reranker_enabled": settings.enable_reranker,
             "latest_evaluation": summary,
-            "recent_queries": state.db.recent_queries(8),
             "limits": {
                 "max_upload_mb": settings.max_upload_mb,
                 "max_chunk_size": 4000,
                 "min_chunk_size": 200,
-                "max_documents": "demo quota is best-effort; no login required",
+                "max_documents": "uploads are private to the browser session",
                 "rate_limit_per_minute": settings.rate_limit_per_minute,
-                "persistence": "SQLite + Chroma on a persistent volume in deployment",
+                "persistence": "SQLite + Chroma under DATA_DIR; ephemeral /tmp on Vercel, durable with a mounted volume",
             },
         }
 
@@ -208,13 +311,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # --------------------------------------------------------------- documents
     @app.get("/api/documents", response_model=DocumentListResponse, tags=["documents"])
-    def list_documents() -> dict[str, Any]:
+    def list_documents(request: Request) -> dict[str, Any]:
         state: RAGState = app.state.rag
-        documents = [_document_out(doc) for doc in state.db.list_documents()]
-        return {"documents": documents, "total": len(documents)}
+        documents = state.db.list_documents()
+        if not _is_admin(request, settings):
+            documents = [
+                doc
+                for doc in documents
+                if doc.get("is_demo")
+                or doc.get("owner_token") == request.state.session_id
+            ]
+        return {
+            "documents": [_document_out(doc) for doc in documents],
+            "total": len(documents),
+        }
 
     @app.post("/api/documents/upload", response_model=DocumentOut, tags=["documents"])
     def upload_document(
+        request: Request,
         background_tasks: BackgroundTasks,
         file: UploadFile = File(...),
         title: str | None = Form(None),
@@ -233,9 +347,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 chunk_size=chunk_size,
                 chunk_overlap=chunk_overlap,
                 sync=wait,
+                owner_token=request.state.session_id,
             )
-        except Exception as exc:
+        except IngestionError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            logger.exception("Upload ingestion failed")
+            raise HTTPException(
+                status_code=400, detail="The document could not be ingested."
+            ) from exc
         out = _document_out(document, duplicate=duplicate)
         if not duplicate and not wait and document.get("status") == "queued":
             background_tasks.add_task(state.ingestion.index_document, document["id"])
@@ -243,8 +363,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return out
 
     @app.delete("/api/documents/{document_id}", tags=["documents"])
-    def delete_document(document_id: str) -> dict[str, Any]:
+    def delete_document(document_id: str, request: Request) -> dict[str, Any]:
         state: RAGState = app.state.rag
+        mutable_document(document_id, request)
         if not state.ingestion.delete(document_id):
             raise HTTPException(status_code=404, detail="Document not found.")
         return {"deleted": True, "document_id": document_id}
@@ -252,13 +373,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/documents/{document_id}/reindex", response_model=DocumentOut, tags=["documents"])
     def reindex_document(
         document_id: str,
+        request: Request,
         background_tasks: BackgroundTasks,
         wait: bool = False,
     ):
         state: RAGState = app.state.rag
-        document = state.db.get_document(document_id)
-        if not document:
-            raise HTTPException(status_code=404, detail="Document not found.")
+        document = mutable_document(document_id, request)
         if wait:
             state.ingestion.reindex(document_id, sync=True)
         else:
@@ -271,11 +391,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=ChunkListResponse,
         tags=["documents"],
     )
-    def document_chunks(document_id: str) -> dict[str, Any]:
+    def document_chunks(document_id: str, request: Request) -> dict[str, Any]:
         state: RAGState = app.state.rag
-        document = state.db.get_document(document_id)
-        if not document:
-            raise HTTPException(status_code=404, detail="Document not found.")
+        document = readable_document(document_id, request)
         chunks = state.db.list_chunks(document_id)
         return {
             "document": _document_out(document),
@@ -299,31 +417,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ----------------------------------------------------------------- search
     @app.post("/api/search", response_model=SearchResponse, tags=["retrieval"])
-    def search(payload: SearchRequest) -> SearchResponse:
+    def search(payload: SearchRequest, request: Request) -> SearchResponse:
         state: RAGState = app.state.rag
         try:
             return state.retriever.search(
-                payload.query, mode=payload.mode, top_k=payload.top_k, rerank=payload.rerank
+                payload.query,
+                mode=payload.mode,
+                top_k=payload.top_k,
+                rerank=payload.rerank,
+                owner_token=request.state.session_id,
             )
         except RetrievalError:
             raise
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Search failed: {exc}") from exc
+            logger.exception("Search failed")
+            raise HTTPException(status_code=500, detail="Search failed.") from exc
 
     @app.post("/api/ask", response_model=AnswerResponse, tags=["retrieval"])
-    def ask(payload: AskRequest) -> AnswerResponse:
+    def ask(payload: AskRequest, request: Request) -> AnswerResponse:
         state: RAGState = app.state.rag
         question = normalise_whitespace(payload.prompt)
         if not question:
             raise HTTPException(status_code=422, detail="A question is required.")
         try:
             return state.answerer.ask(
-                question, mode=payload.mode, top_k=payload.top_k, rerank=payload.rerank
+                question,
+                mode=payload.mode,
+                top_k=payload.top_k,
+                rerank=payload.rerank,
+                owner_token=request.state.session_id,
             )
         except RetrievalError:
             raise
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Answer generation failed: {exc}") from exc
+            logger.exception("Answer generation failed")
+            raise HTTPException(
+                status_code=500, detail="Answer generation failed."
+            ) from exc
 
     # ------------------------------------------------------------- evaluation
     @app.get("/api/evaluation", response_model=EvaluationResponse, tags=["evaluation"])
@@ -352,9 +482,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ------------------------------------------------------------------ admin
     @app.post("/api/admin/rebuild", tags=["system"])
-    def admin_rebuild(x_admin_token: str | None = Header(default=None)) -> dict[str, Any]:
+    def admin_rebuild(request: Request) -> dict[str, Any]:
         state: RAGState = app.state.rag
-        if not settings.admin_token or x_admin_token != settings.admin_token:
+        if not _is_admin(request, settings):
             raise HTTPException(status_code=403, detail="Admin token missing or invalid.")
         state.ingestion.rebuild_all()
         return {"rebuilt": True, "chunks": state.db.counts()["chunks"]}
@@ -377,7 +507,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 def _client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        # The last hop is the one appended by the trusted proxy. Taking the
+        # first value lets a client spoof its own limiter bucket.
+        parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+        if parts:
+            return parts[-1]
     return request.client.host if request.client else "unknown"
 
 

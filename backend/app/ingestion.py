@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import sqlite3
 import threading
 import uuid
 from pathlib import Path
@@ -56,6 +57,7 @@ class IngestionService:
         chunk_size: int | None = None,
         chunk_overlap: int | None = None,
         sync: bool = False,
+        owner_token: str | None = None,
     ) -> tuple[dict[str, Any], bool]:
         if not data:
             raise IngestionError("The uploaded file is empty.")
@@ -77,8 +79,14 @@ class IngestionService:
         sha256 = hashlib.sha256(data).hexdigest()
         existing = self.db.get_document_by_sha(sha256)
         if existing:
-            existing["duplicate"] = True
-            return existing, True
+            # Deduplication must never disclose another session's document.
+            # Echo a duplicate only when the caller can already see the file.
+            if existing.get("is_demo") or existing.get("owner_token") == owner_token:
+                existing["duplicate"] = True
+                return existing, True
+            raise IngestionError(
+                "This file's content has already been uploaded in another session."
+            )
 
         document_id = uuid.uuid4().hex
         stored_path = self.settings.resolved_upload_dir / f"{document_id}-{safe_filename(filename)}"
@@ -94,13 +102,31 @@ class IngestionService:
             "page_count": None,
             "status": "queued",
             "is_demo": 0,
+            "owner_token": owner_token,
             "stored_path": str(stored_path),
             "created_at": utc_now(),
             "chunk_size": chunk_size,
             "chunk_overlap": chunk_overlap,
             "progress": 0,
         }
-        self.db.create_document(document)
+        try:
+            self.db.create_document(document)
+        except sqlite3.IntegrityError as exc:
+            # A concurrent upload of the same bytes won the race. Do not leave
+            # an orphan file or leak the winner's document metadata.
+            stored_path.unlink(missing_ok=True)
+            existing = self.db.get_document_by_sha(sha256)
+            if existing and (
+                existing.get("is_demo") or existing.get("owner_token") == owner_token
+            ):
+                existing["duplicate"] = True
+                return existing, True
+            raise IngestionError(
+                "This file's content has already been uploaded in another session."
+            ) from exc
+        except Exception:
+            stored_path.unlink(missing_ok=True)
+            raise
         if sync:
             self.index_document(document_id)
             return self.db.get_document(document_id) or document, False
@@ -115,15 +141,27 @@ class IngestionService:
         chunk_size: int | None = None,
         chunk_overlap: int | None = None,
         sync: bool = True,
+        owner_token: str | None = None,
     ) -> dict[str, Any]:
         data = Path(path).read_bytes()
         sha256 = hashlib.sha256(data).hexdigest()
         existing = self.db.get_document(document_id)
         if existing:
-            return existing
+            # A failed demo or seeded document is not terminal: retry it from
+            # its stored source file instead of skipping it on every boot.
+            if existing.get("status") == "failed":
+                self.reindex(document_id, sync=True)
+                return self.db.get_document(document_id) or existing
+            if existing.get("is_demo") or existing.get("owner_token") == owner_token:
+                return existing
+            raise IngestionError("Document ID is already in use.")
         by_sha = self.db.get_document_by_sha(sha256)
         if by_sha:
-            return by_sha
+            if by_sha.get("is_demo") or by_sha.get("owner_token") == owner_token:
+                return by_sha
+            raise IngestionError(
+                "This file's content has already been uploaded in another session."
+            )
         chunk_size = chunk_size or self.settings.chunk_size
         chunk_overlap = self.settings.chunk_overlap if chunk_overlap is None else chunk_overlap
         self._validate_chunking(chunk_size, chunk_overlap)
@@ -137,6 +175,7 @@ class IngestionService:
             "page_count": None,
             "status": "queued",
             "is_demo": 1 if is_demo else 0,
+            "owner_token": owner_token,
             "stored_path": str(Path(path).resolve()),
             "created_at": utc_now(),
             "chunk_size": chunk_size,
@@ -184,12 +223,9 @@ class IngestionService:
                         f"{self.settings.max_chunks_per_document} chunk limit."
                     )
                 self.db.update_document(document_id, progress=55)
-                self.vector_store.delete_document(document_id)
                 embeddings = self.embedder.encode_documents(
                     [chunk.contextual_text for chunk in chunks]
                 )
-                self.db.update_document(document_id, progress=75)
-                self.db.replace_chunks(document_id, [chunk.__dict__ for chunk in chunks])
                 chunk_rows = [
                     {
                         **chunk.__dict__,
@@ -198,7 +234,13 @@ class IngestionService:
                     }
                     for chunk in chunks
                 ]
+                # Publish vectors only after embeddings are ready, then make
+                # the SQLite chunks visible. If a step fails, a failed document
+                # does not leave its new chunks searchable alongside stale ones.
+                self.vector_store.delete_document(document_id)
                 self.vector_store.upsert(chunk_rows, embeddings)
+                self.db.update_document(document_id, progress=75)
+                self.db.replace_chunks(document_id, [chunk.__dict__ for chunk in chunks])
                 self.db.update_document(
                     document_id,
                     status="indexed",
@@ -260,9 +302,11 @@ class IngestionService:
     def rebuild_all(self) -> None:
         chunks = self.db.list_chunks()
         self.retriever.rebuild()
+        # Reset even when SQLite has no chunks: otherwise orphaned vectors
+        # from a failed/reindexed document survive forever.
+        self.vector_store.reset()
         if not chunks:
             return
-        self.vector_store.reset()
         documents = {doc["id"]: doc for doc in self.db.list_documents()}
         for start in range(0, len(chunks), 64):
             batch = chunks[start : start + 64]

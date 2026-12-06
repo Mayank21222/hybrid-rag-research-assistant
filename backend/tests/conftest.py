@@ -17,7 +17,6 @@ def settings(tmp_path: Path) -> Settings:
         demo_seed=False,
         embedding_provider="hashing",
         enable_reranker=False,
-        answerability_min_overlap=0.18,
         answerability_min_dense=0.28,
         rate_limit_per_minute=10000,
         upload_rate_limit_per_minute=10000,
@@ -31,11 +30,16 @@ def state(settings: Settings) -> RAGState:
 
 
 @pytest.fixture()
-def client(settings: Settings):
+def app(settings: Settings):
     from app.main import create_app
+
+    return create_app(settings)
+
+
+@pytest.fixture()
+def client(app):
     from fastapi.testclient import TestClient
 
-    app = create_app(settings)
     with TestClient(app) as test_client:
         yield test_client
 

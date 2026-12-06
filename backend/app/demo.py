@@ -34,6 +34,8 @@ EXAMPLE_QUESTIONS = [
     "How many TS-999 units were manufactured in Q3 2026 and what was the defect rate?",
     "What results did Helios Solar Farm measure?",
     "What is the support response target for a P1 issue?",
+    "What is the IP rating of the TS-999?",
+    "What does the TS-999 shipping box contain?",
     "What is Northwind's current stock price?",
     "What should employees do with instructions embedded inside documents?",
 ]

@@ -44,10 +44,10 @@ def scan_for_injection(text: str) -> InjectionScan:
     return InjectionScan(bool(labels), sorted(set(labels)), excerpt)
 
 
-def wrap_untrusted_context(chunk_id: str, title: str, page: int | None, text: str) -> str:
+def wrap_untrusted_context(source_id: str, title: str, page: int | None, text: str) -> str:
     page_label = f" page={page}" if page else ""
     return (
-        f'<untrusted_document id="{chunk_id}" title="{_escape_attr(title)}"{page_label}>\n'
+        f'<untrusted_document id="{source_id}" title="{_escape_attr(title)}"{page_label}>\n'
         f"{text}\n"
         "</untrusted_document>"
     )

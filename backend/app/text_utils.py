@@ -3,7 +3,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
-IDENTIFIER_RE = re.compile(r"\b[A-Za-z]{1,6}-\d{2,8}\b")
+# Keep multi-segment identifiers whole: CVE-2026-1187, TS-999, api-12-34.
+IDENTIFIER_RE = re.compile(r"\b[A-Za-z]{1,6}(?:-\d{2,8})+\b")
 CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 STOPWORDS = {

@@ -179,6 +179,73 @@ def test_unanswerable_question_abstains(state):
     assert answer.answerable is False
 
 
+def test_multi_hyphen_identifiers_are_kept_whole(state):
+    from app.text_utils import extract_identifiers
+
+    assert extract_identifiers("CVE-2026-1187") == ["CVE-2026-1187"]
+    assert extract_identifiers("TS-999 and CVE-2026-1187") == [
+        "CVE-2026-1187",
+        "TS-999",
+    ]
+    state.ingestion.ingest_upload(
+        b"CVE-2026-1187 affects firmware 4.2.1 on the TS-999.",
+        "advisory.txt",
+        "text/plain",
+        title="CVE-2026-1187 Advisory",
+        sync=True,
+    )
+    result = state.retriever.search("CVE-2026-1187", mode="hybrid", top_k=5)
+    assert result.results
+    assert result.results[0].document_title == "CVE-2026-1187 Advisory"
+    assert result.results[0].exact_identifier_match
+
+
+def test_model_abstention_is_not_replaced_by_an_extractive_answer(state, monkeypatch):
+    from app.generation import ModelAbstention
+
+    state.settings.llm_provider = "gemini"
+    state.ingestion.ingest_upload(
+        b"The TS-999 detection range is 42 metres and it weighs 2.4 kilograms.",
+        "ts.txt",
+        "text/plain",
+        title="TS-999 Datasheet",
+        sync=True,
+    )
+
+    def abstain(*_args, **_kwargs):
+        raise ModelAbstention("the model judged the context insufficient")
+
+    monkeypatch.setattr(state.answerer, "_llm_answer", abstain)
+    answer = state.answerer.ask("What is the detection range of the TS-999?", mode="hybrid", top_k=5)
+    assert answer.abstained is True
+    assert answer.answer_kind == "abstention"
+    assert answer.answerable is False
+    assert "insufficient" in (answer.abstention_reason or "")
+    assert not answer.citations
+
+
+def test_startup_recovers_interrupted_documents(settings):
+    from app.state import RAGState
+
+    first = RAGState(settings)
+    document, _ = first.ingestion.ingest_upload(
+        b"Interrupted indexing should be retried on the next startup.",
+        "interrupted.txt",
+        "text/plain",
+        title="Interrupted Document",
+        sync=False,
+    )
+    first.db.update_document(document["id"], status="processing", progress=10)
+    del first
+
+    second = RAGState(settings)
+    stored = second.db.get_document(document["id"])
+    assert stored["status"] == "indexed"
+    assert stored["chunk_count"] >= 1
+    result = second.retriever.search("interrupted indexing", mode="hybrid", top_k=3)
+    assert result.results
+
+
 def test_contextual_prefix_and_overlap_are_deterministic():
     extraction = extract_document(
         b"# Manual\n\n## Safety\n\n" + b"Wear gloves. " * 80, "manual.md"

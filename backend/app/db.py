@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS documents (
     status TEXT NOT NULL DEFAULT 'queued',
     error TEXT,
     is_demo INTEGER NOT NULL DEFAULT 0,
+    owner_token TEXT,
     stored_path TEXT,
     created_at TEXT NOT NULL,
     indexed_at TEXT,
@@ -48,16 +49,6 @@ CREATE TABLE IF NOT EXISTS chunks (
 CREATE INDEX IF NOT EXISTS idx_chunks_document ON chunks(document_id);
 CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status);
 CREATE INDEX IF NOT EXISTS idx_documents_sha ON documents(sha256);
-
-CREATE TABLE IF NOT EXISTS query_log (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    query TEXT NOT NULL,
-    mode TEXT NOT NULL,
-    latency_ms REAL NOT NULL,
-    answerable INTEGER,
-    abstained INTEGER,
-    created_at TEXT NOT NULL
-);
 
 CREATE TABLE IF NOT EXISTS app_meta (
     key TEXT PRIMARY KEY,
@@ -105,6 +96,17 @@ class Database:
     def init_schema(self) -> None:
         with self._write_lock, self.connection() as conn:
             conn.executescript(SCHEMA)
+            # Existing deployments predate owner-scoped uploads. SQLite does
+            # not alter a table from CREATE TABLE IF NOT EXISTS, so migrate
+            # explicitly instead of dropping user data.
+            columns = {
+                row["name"] for row in conn.execute("PRAGMA table_info(documents)")
+            }
+            if "owner_token" not in columns:
+                conn.execute("ALTER TABLE documents ADD COLUMN owner_token TEXT")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_documents_owner ON documents(owner_token)"
+            )
 
     # ------------------------------------------------------------------ reads
     def list_documents(self) -> list[dict[str, Any]]:
@@ -204,6 +206,7 @@ class Database:
             "page_count",
             "status",
             "is_demo",
+            "owner_token",
             "stored_path",
             "created_at",
             "chunk_size",
@@ -281,32 +284,3 @@ class Database:
         with self._write_lock, self.connection() as conn:
             conn.execute("DELETE FROM chunks WHERE document_id = ?", (document_id,))
             conn.execute("DELETE FROM documents WHERE id = ?", (document_id,))
-
-    def log_query(
-        self,
-        query: str,
-        mode: str,
-        latency_ms: float,
-        answerable: bool | None,
-        abstained: bool | None,
-    ) -> None:
-        with self._write_lock, self.connection() as conn:
-            conn.execute(
-                "INSERT INTO query_log(query, mode, latency_ms, answerable, abstained, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (
-                    query[:2000],
-                    mode,
-                    latency_ms,
-                    None if answerable is None else int(answerable),
-                    None if abstained is None else int(abstained),
-                    utc_now(),
-                ),
-            )
-
-    def recent_queries(self, limit: int = 10) -> list[dict[str, Any]]:
-        with self.connection() as conn:
-            rows = conn.execute(
-                "SELECT * FROM query_log ORDER BY id DESC LIMIT ?", (limit,)
-            ).fetchall()
-            return [dict(row) for row in rows]

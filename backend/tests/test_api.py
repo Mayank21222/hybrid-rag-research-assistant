@@ -117,6 +117,30 @@ def test_abstention_over_http(client):
     assert body["answer_kind"] == "abstention"
 
 
+def test_uploads_are_private_to_the_session(client, app):
+    from fastapi.testclient import TestClient
+
+    upload = client.post(
+        "/api/documents/upload",
+        files={"file": ("private.txt", b"Private session corpus text.", "text/plain")},
+        data={"title": "Private Session Note", "wait": "true"},
+    )
+    assert upload.status_code == 200, upload.text
+    document = upload.json()
+
+    assert client.get("/api/documents").json()["total"] == 1
+    other = TestClient(app)
+    assert other.get("/api/documents").json()["total"] == 0
+    assert other.get(f"/api/documents/{document['id']}/chunks").status_code == 404
+    assert other.delete(f"/api/documents/{document['id']}").status_code == 404
+    assert other.post(f"/api/documents/{document['id']}/reindex?wait=true").status_code == 404
+
+
+def test_stats_does_not_expose_other_queries(client):
+    body = client.get("/api/stats").json()
+    assert "recent_queries" not in body
+
+
 def test_persistence_across_state_restart(settings):
     from app.state import RAGState
 

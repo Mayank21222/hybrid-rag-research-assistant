@@ -38,6 +38,10 @@ class AnswerGenerationError(RuntimeError):
     pass
 
 
+class ModelAbstention(AnswerGenerationError):
+    """The model ran successfully but judged the evidence insufficient."""
+
+
 class AnswerGenerator:
     def __init__(self, settings: Settings, db: Database, retriever: Retriever):
         self.settings = settings
@@ -50,9 +54,12 @@ class AnswerGenerator:
         mode: str = "hybrid",
         top_k: int | None = None,
         rerank: bool | None = None,
+        owner_token: str | None = None,
     ) -> AnswerResponse:
         started = time.perf_counter()
-        search = self.retriever.search(question, mode=mode, top_k=top_k, rerank=rerank)  # type: ignore[arg-type]
+        search = self.retriever.search(  # type: ignore[arg-type]
+            question, mode=mode, top_k=top_k, rerank=rerank, owner_token=owner_token
+        )
         timings = dict(search.timings_ms)
         notes = list(search.notes)
         results = search.results
@@ -78,7 +85,6 @@ class AnswerGenerator:
                 timings=timings,
                 notes=notes,
             )
-            self._log(question, mode, time.perf_counter() - started, False, True)
             return response
 
         if self.settings.llm_provider == "extractive":
@@ -90,11 +96,25 @@ class AnswerGenerator:
                 timings=timings,
                 notes=notes,
             )
-            self._log(question, mode, time.perf_counter() - started, True, response.abstained)
             return response
 
         try:
             answer_text, candidates, model_name = self._llm_answer(question, results)
+        except ModelAbstention as exc:
+            notes.append(
+                "The cloud model ran successfully but judged the retrieved evidence "
+                "insufficient; the answer was withheld rather than replaced with an extractive guess."
+            )
+            response = self._abstain(
+                question=question,
+                results=results,
+                mode=mode,
+                reason=str(exc) or "the model judged the context insufficient",
+                warnings=warnings,
+                timings=timings,
+                notes=notes,
+            )
+            return response
         except Exception as exc:
             notes.append(
                 f"Cloud model call failed ({type(exc).__name__}: {exc}). "
@@ -108,7 +128,6 @@ class AnswerGenerator:
                 timings=timings,
                 notes=notes,
             )
-            self._log(question, mode, time.perf_counter() - started, True, response.abstained)
             return response
 
         timings["answer_ms"] = round((time.perf_counter() - started) * 1000 - sum(timings.values()), 2)
@@ -131,7 +150,6 @@ class AnswerGenerator:
                 timings=timings,
                 notes=notes,
             )
-            self._log(question, mode, time.perf_counter() - started, True, True)
             return response
 
         answer_text = self._annotate_verified_sources(answer_text, verified)
@@ -154,7 +172,6 @@ class AnswerGenerator:
             timings_ms=timings,
             notes=notes,
         )
-        self._log(question, mode, time.perf_counter() - started, True, False)
         return response
 
     # ------------------------------------------------------------- answerability
@@ -349,6 +366,7 @@ class AnswerGenerator:
         timings: dict[str, float],
         notes: list[str],
     ) -> AnswerResponse:
+        started = time.perf_counter()
         selected: list[tuple[str, str, str]] = []  # source_id, chunk_id, sentence
         used: set[str] = set()
         for index, result in enumerate(results, start=1):
@@ -401,7 +419,7 @@ class AnswerGenerator:
             lines.append(f'"{citation.quote}" [{citation.source_id}]')
             lines.append("")
         answer = "\n".join(lines).strip()
-        timings["answer_ms"] = round(0.1, 2)
+        timings["answer_ms"] = round((time.perf_counter() - started) * 1000, 2)
         verification_rate = len(verified) / max(1, len(verified) + len(failures))
         return AnswerResponse(
             question=question,
@@ -478,7 +496,7 @@ class AnswerGenerator:
         raw = self._call_model(user_prompt)
         payload = _parse_json_object(raw)
         if not payload.get("answerable", False):
-            raise AnswerGenerationError(
+            raise ModelAbstention(
                 payload.get("answer") or "The model judged the context insufficient."
             )
         answer = str(payload.get("answer") or "").strip()
@@ -606,19 +624,14 @@ class AnswerGenerator:
     def _annotate_verified_sources(
         self, answer: str, verified: list
     ) -> str:
-        # Remove markers that point at citations the verifier rejected.
+        # Remove every marker that points at a rejected/nonexistent citation,
+        # not only S1-S20.
         valid = {citation.source_id for citation in verified}
-        for index in range(1, 21):
-            source = f"S{index}"
-            if source not in valid and re.search(rf"\[{source}\]", answer):
-                answer = re.sub(rf"\s*\[{source}\]", "", answer)
-        return answer.strip()
-
-    def _log(self, question: str, mode: str, seconds: float, answerable: bool, abstained: bool) -> None:
-        try:
-            self.db.log_query(question, mode, seconds * 1000, answerable, abstained)
-        except Exception:
-            pass
+        return re.sub(
+            r"\s*\[S\d+\]",
+            lambda match: match.group(0) if match.group(0).strip(" []") in valid else "",
+            answer,
+        ).strip()
 
 
 def _parse_json_object(raw: str) -> dict[str, Any]:

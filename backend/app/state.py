@@ -57,6 +57,7 @@ class RAGState:
             self.ingestion.rebuild_all()
         self.db.meta_set("embedding_signature", signature)
         self.retriever.rebuild()
+        self._recover_interrupted_documents()
 
         if self.settings.demo_seed:
             seeded = ensure_demo_documents(self.settings, self.db, self.ingestion)
@@ -70,7 +71,7 @@ class RAGState:
                 )
 
         counts = self.db.counts()
-        if counts["chunks"] and self.vector_store.count() != counts["chunks"]:
+        if self.vector_store.count() != counts["chunks"]:
             self.startup_notes.append(
                 "Dense index count did not match SQLite; rebuilding vectors from stored chunks."
             )
@@ -80,24 +81,71 @@ class RAGState:
                 self.startup_notes.append(f"Vector rebuild failed: {exc}")
         self.retriever.rebuild()
 
+    def _recover_interrupted_documents(self) -> None:
+        """Retry documents left queued or processing by a dead process."""
+        stale = [
+            doc
+            for doc in self.db.list_documents()
+            if doc.get("status") in {"queued", "processing"}
+        ]
+        if not stale:
+            return
+        recovered = 0
+        failed = 0
+        for doc in stale:
+            self.db.update_document(
+                doc["id"], status="queued", progress=0, error=None
+            )
+            self.ingestion.index_document(doc["id"])
+            refreshed = self.db.get_document(doc["id"])
+            if refreshed and refreshed.get("status") == "indexed":
+                recovered += 1
+            elif refreshed and refreshed.get("status") == "failed":
+                failed += 1
+        if recovered:
+            self.startup_notes.append(
+                f"Recovered {recovered} interrupted document(s) from a previous instance."
+            )
+        if failed:
+            self.startup_notes.append(
+                f"{failed} interrupted document(s) could not be recovered; see document status."
+            )
+
     def uptime_seconds(self) -> float:
         return round(time.time() - self.started_at, 2)
 
     def health(self) -> dict:
-        counts = self.db.counts()
-        vector_chunks = self.vector_store.count()
-        database_ok = counts["documents"] >= 0
+        empty_counts = {
+            "documents": 0,
+            "indexed_documents": 0,
+            "failed_documents": 0,
+            "chunks": 0,
+            "demo_documents": 0,
+            "total_bytes": 0,
+        }
+        try:
+            counts = self.db.counts()
+            database_ok = True
+        except Exception:
+            counts = empty_counts
+            database_ok = False
+        try:
+            vector_chunks = self.vector_store.count()
+            vector_store_ok = self.vector_store.ready
+        except Exception:
+            vector_chunks = 0
+            vector_store_ok = False
         bm25_ready = self.bm25.ready
-        vector_ok = vector_chunks == counts["chunks"] or counts["chunks"] == 0
+        vector_ok = database_ok and vector_chunks == counts["chunks"]
         checks = {
             "database": database_ok,
             "bm25": bm25_ready,
-            "vector_store": self.vector_store.ready,
+            "vector_store": vector_store_ok,
             "vector_count_matches_sqlite": vector_ok,
             "demo_corpus_indexed": counts["demo_documents"] > 0,
             "startup_notes": self.startup_notes,
         }
-        if not database_ok or not self.vector_store.ready:
+        if not database_ok or not vector_store_ok:
             status = "error"
         elif not bm25_ready or not vector_ok:
             status = "degraded"
@@ -111,7 +159,7 @@ class RAGState:
             "uptime_seconds": self.uptime_seconds(),
             "database": database_ok,
             "bm25_ready": bm25_ready,
-            "vector_store": self.vector_store.ready,
+            "vector_store": vector_store_ok,
             "embedding_provider": self.settings.embedding_provider,
             "embedding_model": self.embedder.model_name,
             "llm_provider": self.settings.llm_provider,

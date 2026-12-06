@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ErrorInfo, FormEvent, ReactNode } from "react";
 import {
   AlertIcon,
   ArrowIcon,
@@ -75,6 +75,39 @@ const PANEL_TABS: Array<{ id: PanelTab; label: string }> = [
 function initialTab(): Tab {
   const hash = window.location.hash.replace("#", "") as Tab;
   return TABS.some((tab) => tab.id === hash) ? hash : "ask";
+}
+
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Page render failed", error, info);
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <section className="page-section">
+        <div className="error-card">
+          <AlertIcon />
+          <div>
+            <strong>This page could not be rendered.</strong>
+            <p>{this.state.error.message || "An unexpected UI error occurred."}</p>
+            <button className="secondary-button" onClick={() => window.location.reload()}>
+              <RefreshIcon width={15} height={15} /> Reload the app
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 }
 
 export default function App() {
@@ -175,20 +208,22 @@ export default function App() {
 
       {metaError && <div className="connection-banner">{metaError}</div>}
 
-      <main className="page-shell" key={tab}>
-        {tab === "ask" && (
-          <AskPage
-            health={health}
-            config={config}
-            demo={demo}
-            stats={stats}
-            onStatsUpdate={refreshStats}
-          />
-        )}
-        {tab === "corpus" && <CorpusPage stats={stats} onStatsUpdate={refreshStats} />}
-        {tab === "evaluation" && <EvaluationPage />}
-        {tab === "architecture" && <ArchitecturePage config={config} stats={stats} />}
-      </main>
+      <AppErrorBoundary key={tab}>
+        <main className="page-shell" key={tab}>
+          {tab === "ask" && (
+            <AskPage
+              health={health}
+              config={config}
+              demo={demo}
+              stats={stats}
+              onStatsUpdate={refreshStats}
+            />
+          )}
+          {tab === "corpus" && <CorpusPage stats={stats} onStatsUpdate={refreshStats} />}
+          {tab === "evaluation" && <EvaluationPage />}
+          {tab === "architecture" && <ArchitecturePage config={config} stats={stats} />}
+        </main>
+      </AppErrorBoundary>
 
       <Footer config={config} onOpenPanel={setPanel} />
 
@@ -303,15 +338,22 @@ function AskPage({
             <button className="primary-button" onClick={() => document.getElementById("ask-box")?.scrollIntoView({ behavior: "smooth" })}>
               Try the live demo <ArrowIcon />
             </button>
-            <a className="ghost-button" href="#architecture" onClick={() => window.history.replaceState(null, "", "#architecture")}>
+            <a
+              className="ghost-button"
+              href="#architecture"
+              onClick={(event) => {
+                event.preventDefault();
+                window.location.hash = "architecture";
+              }}
+            >
               How it works
             </a>
           </div>
           <div className="stat-row">
-            <Stat value={stats?.documents ?? demo?.documents ?? 14} label="documents" />
-            <Stat value={stats?.chunks ?? demo?.chunks ?? 51} label="contextual chunks" />
+            <Stat value={stats?.documents ?? demo?.documents ?? "—"} label="documents" />
+            <Stat value={stats?.chunks ?? demo?.chunks ?? "—"} label="contextual chunks" />
             <Stat value={4} label="retrieval modes" />
-            <Stat value={verification !== undefined ? percent(verification, 0) : "100%"} label="verified citations" />
+            <Stat value={verification !== undefined ? percent(verification, 0) : "—"} label="verified citations" />
           </div>
           <p className="disclaimer-line">
             <ShieldIcon width={14} height={14} /> Synthetic public corpus · no login · no API key required
@@ -498,9 +540,24 @@ function PipelineCard({
         <span className="mono small">{health?.environment ?? "starting"}</span>
       </div>
       <div className="pipeline-list">
-        <PipelineRow index="01" title="BM25 index" detail={`${stats?.chunks ?? 51} chunks · exact terms`} tone="green" />
-        <PipelineRow index="02" title="Dense vectors" detail={config?.embedding_model ?? "BAAI/bge-small-en-v1.5"} tone="blue" />
-        <PipelineRow index="03" title="RRF fusion" detail={`k = ${config?.rrf_k ?? 60} · rank-based`} tone="amber" />
+        <PipelineRow
+          index="01"
+          title="BM25 index"
+          detail={stats?.chunks ? `${stats.chunks} chunks · exact terms` : "waiting for index"}
+          tone="green"
+        />
+        <PipelineRow
+          index="02"
+          title="Dense vectors"
+          detail={config?.embedding_model ?? health?.embedding_model ?? "loading"}
+          tone="blue"
+        />
+        <PipelineRow
+          index="03"
+          title="RRF fusion"
+          detail={config ? `k = ${config.rrf_k} · rank-based` : "waiting for config"}
+          tone="amber"
+        />
         <PipelineRow index="04" title="Citation verifier" detail="verbatim substring check" tone="violet" />
       </div>
       <div className="pipeline-footer">
@@ -865,6 +922,20 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
   }, [load]);
 
   useEffect(() => {
+    if (!chunkDoc) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setChunkDoc(null);
+    };
+    document.addEventListener("keydown", onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [chunkDoc]);
+
+  useEffect(() => {
     const processing = documents.some((doc) => ["queued", "processing"].includes(doc.status));
     if (!processing) return;
     const timer = window.setInterval(async () => {
@@ -955,7 +1026,8 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
           <h1>Documents, chunks, provenance.</h1>
           <p>
             The recruiter demo starts with 14 synthetic documents. Upload your own PDF, TXT or
-            Markdown file — no account required. Duplicate content is detected by SHA-256.
+            Markdown file — no account required. Uploads stay private to this browser session,
+            and duplicate content is detected by SHA-256.
           </p>
         </div>
         <div className="corpus-stat-card">
@@ -1024,7 +1096,8 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
             {uploading ? "Queueing…" : "Upload and index"}
           </button>
           <p className="form-note">
-            Scanned PDFs without a text layer are rejected honestly; OCR is not enabled.
+            Uploads stay scoped to this browser session; the demo corpus is public. Scanned
+            PDFs without a text layer are rejected honestly; OCR is not enabled.
           </p>
         </form>
 
@@ -1060,13 +1133,25 @@ function CorpusPage({ stats, onStatsUpdate }: { stats: Stats | null; onStatsUpda
 
       {chunkDoc && (
         <div className="modal-backdrop" onClick={() => setChunkDoc(null)}>
-          <div className="modal" onClick={(event) => event.stopPropagation()}>
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="chunk-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="modal-head">
               <div>
                 <span className="mono small">CHUNKS</span>
-                <h2>{chunkDoc.title}</h2>
+                <h2 id="chunk-modal-title">{chunkDoc.title}</h2>
               </div>
-              <button className="icon-button" onClick={() => setChunkDoc(null)}><CloseIcon /></button>
+              <button
+                className="icon-button"
+                aria-label="Close chunks"
+                onClick={() => setChunkDoc(null)}
+              >
+                <CloseIcon />
+              </button>
             </div>
             {chunkLoading ? (
               <p className="muted">Loading chunks…</p>
@@ -1593,6 +1678,7 @@ function ApiPanel({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
   const tabsRef = useRef<HTMLDivElement | null>(null);
   const { rect: tabIndicator, ready: tabSlideReady } = useSlidingIndicator(
     tabsRef,
@@ -1605,7 +1691,24 @@ function ApiPanel({
       closeRef.current?.focus();
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = panelRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable || focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
@@ -1663,6 +1766,7 @@ function ApiPanel({
         role="dialog"
         aria-modal="true"
         aria-labelledby="api-panel-title"
+        ref={panelRef}
       >
         <header className="panel-header">
           <div>

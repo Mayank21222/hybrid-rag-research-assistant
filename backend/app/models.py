@@ -165,7 +165,6 @@ class StatsResponse(BaseModel):
     llm_model: str | None
     reranker_enabled: bool
     latest_evaluation: dict[str, Any] | None = None
-    recent_queries: list[dict[str, Any]] = Field(default_factory=list)
     limits: dict[str, Any] = Field(default_factory=dict)
 
 

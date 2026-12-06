@@ -71,7 +71,6 @@ export interface Stats {
     best_mode: string;
     modes: EvaluationMode[];
   } | null;
-  recent_queries: Array<{ query: string; mode: string; latency_ms: number; created_at: string }>;
   limits: Record<string, unknown>;
 }
 
